@@ -1352,6 +1352,41 @@ def start():
 
 
 ###################################################################################################
+def prepareStandaloneHedgehog(configDir, filebeatPath, malcolmPath=None):
+    """Create the startup placeholders for a Hedgehog configured without forwarding.
+
+    A standalone sensor doesn't use any of these; they only satisfy startup checks. Existing
+    certificates and OpenSearch credentials are left as they are.
+    """
+    configPath = Path(configDir)
+    certPath = Path(filebeatPath)
+    certPath.mkdir(parents=True, exist_ok=True)
+    for filename in ('ca.crt', 'client.crt', 'client.key'):
+        path = certPath / filename
+        try:
+            path.touch(mode=0o600, exist_ok=False)
+        except FileExistsError:
+            if not path.is_file():
+                raise
+
+    # startup requires a username and password in .opensearch.primary.curlrc
+    curlrcPath = Path(malcolmPath if malcolmPath else GetMalcolmPath()) / '.opensearch.primary.curlrc'
+    if not ParseCurlFile(str(curlrcPath))['user']:
+        with open(curlrcPath, 'w') as f:
+            f.write(f'user: "standalone:{EscapeForCurl(secrets.token_urlsafe(24))}"\n')
+            f.write('insecure\n')
+        os.chmod(curlrcPath, stat.S_IRUSR | stat.S_IWUSR)
+
+    if not UpdateEnvFiles(
+        [
+            EnvValue(True, str(configPath / 'filebeat.env'), 'FILEBEAT_MAIN_LOGS', 'false'),
+            EnvValue(True, str(configPath / 'opensearch.env'), 'OPENSEARCH_URL', ''),
+        ]
+    ):
+        raise RuntimeError('Unable to update standalone Hedgehog configuration')
+
+
+###################################################################################################
 def authSetup():
     global args
     global opensslBin
@@ -1572,6 +1607,17 @@ def authSetup():
                 False,
                 [],
             ),
+            (
+                (
+                    'standalone'
+                    if (args.composeProfile == PROFILE_HEDGEHOG and not args.cmdAuthSetupNonInteractive)
+                    else None
+                ),
+                "Prepare startup files for standalone Hedgehog (disable forwarding, create placeholder credentials and certificates)",
+                False,
+                False,
+                [],
+            ),
         ]
         if x[0]
     ]
@@ -1593,9 +1639,12 @@ def authSetup():
         UserInputDefaultsBehavior.DefaultsPrompt if not args.cmdAuthSetupNonInteractive else noninteractiveBehavior
     )
     authMethodChanged = False
+    receiveClientCerts = False
 
     try:
         for authItem in authConfigChoices[1:]:
+            if authItem[0] == 'standalone' and receiveClientCerts:
+                continue
             if (
                 (authConfigChoice == 'all')
                 and YesOrNo(
@@ -2614,6 +2663,9 @@ def authSetup():
                             stat.S_IRUSR | stat.S_IWUSR,
                         )
 
+                elif authItem[0] == 'standalone':
+                    prepareStandaloneHedgehog(args.configDir, filebeatPath)
+
                 elif authItem[0].endswith('xfwcerts'):
                     if args.composeProfile == PROFILE_MALCOLM:
                         DisplayMessage(
@@ -2675,6 +2727,7 @@ def authSetup():
 
                                     p.poll()
                     else:
+                        receiveClientCerts = True
                         # use tx-rx-secure.sh (via croc) to get certs from Malcolm
                         DisplayMessage(
                             'Run auth_setup on Malcolm and select "Transfer self-signed client certificates..."',
