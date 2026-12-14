@@ -151,6 +151,12 @@ if [[ ! -f "${ARKIME_CONFIG_FILE}" ]] && [[ -r "${ARKIME_DIR}"/etc/config.orig.i
       sed -r -i '/^[[:space:]]*bpf[[:space:]]*=/ s/^[[:space:]]*/&#/' "${ARKIME_CONFIG_FILE}"
     fi
 
+    # additional config file(s) to be loaded on top of this one (https://arkime.com/settings#includes)
+    if [[ -n "$ARKIME_INCLUDES" ]]; then
+      sed -r -i '/^[[:space:]]*includes[[:space:]]*=/d' "${ARKIME_CONFIG_FILE}"
+      sed -i "/^\[default\]/a includes=${ARKIME_INCLUDES//\\/\\\\}" "${ARKIME_CONFIG_FILE}"
+    fi
+
     # capture interface(s)
     if [[ -n "$CAPTURE_INTERFACE" ]] && [[ "$LIVE_CAPTURE" == "true" ]] ; then
 
