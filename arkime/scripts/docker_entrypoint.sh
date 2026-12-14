@@ -8,6 +8,24 @@ function urlencodeall() {
     done
 }
 
+# The first argument selects what this container runs: "arkime" (the default,
+#   supervisord running capture/viewer/WISE), "cont3xt" or "parliament". Any
+#   other command is executed as given.
+ARKIME_APP=
+case "${1:-}" in
+    cont3xt|parliament)
+        ARKIME_APP="$1"
+        shift
+        ;;
+    arkime)
+        set -- /usr/local/bin/supervisord -c /etc/supervisord.conf -n
+        ;;
+esac
+rm -f /var/run/arkime/app
+
+[[ -n "${ARKIME_APP}" ]] && [[ -z "${ARKIME_PASSWORD_SECRET:-}" ]] && \
+    echo "WARNING: ARKIME_PASSWORD_SECRET is not set, using a random value. It must match across Arkime containers." >&2
+
 ARKIME_DIR=${ARKIME_DIR:-"/opt/arkime"}
 ARKIME_RULES_DIR=${ARKIME_RULES_DIR:-"/opt/arkime/rules"}
 ARKIME_CONFIG_FILE="${ARKIME_DIR}"/etc/config.ini
@@ -69,6 +87,12 @@ fi
 
 # smoosh them all together for the new URL
 OPENSEARCH_URL_FINAL="${PROTOCOL}${NEW_USER}:${NEW_PASSWORD}@${HOSTPORT}"
+
+# Cont3xt and Parliament need none of the capture, viewer or WISE configuration below
+if [[ -n "${ARKIME_APP}" ]]; then
+    export OPENSEARCH_URL_FINAL ARKIME_PASSWORD_SECRET
+    exec /usr/local/bin/arkime_app.sh "${ARKIME_APP}" "$@"
+fi
 
 # if config.ini does not exist but config.orig.ini does, use it as a basis and modify based on env. vars
 if [[ ! -f "${ARKIME_CONFIG_FILE}" ]] && [[ -r "${ARKIME_DIR}"/etc/config.orig.ini ]]; then
@@ -223,26 +247,7 @@ if [[ ! -f "${ARKIME_CONFIG_FILE}" ]] && [[ -r "${ARKIME_DIR}"/etc/config.orig.i
     if [[ "${ROLE_BASED_ACCESS,,}" =~ ^(1|true|yes|on)$ ]]; then
       RBAC_FILE="$(mktemp)"
       CONFIG_RBAC_FILE="$(mktemp)"
-      echo -e "\n[user-role-mappings]" >> "${RBAC_FILE}"
-      echo "arkimeUser=true" >> "${RBAC_FILE}"
-      [[ -n "$ROLE_ARKIME_ADMIN" ]] && \
-        echo "arkimeAdmin=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_ADMIN')" >> "${RBAC_FILE}"
-      # the OpenSearch admin pages need dbAdmin, arkimeAdmin doesn't include it
-      [[ -n "$ROLE_ARKIME_ADMIN" ]] && \
-        echo "dbAdmin=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_ADMIN')" >> "${RBAC_FILE}"
-      # [[ -n "$ROLE_ARKIME_READ_ACCESS" ]]  && \
-      #   echo "role:read_access=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_READ_ACCESS')" >> "${RBAC_FILE}"
-      # [[ -n "$ROLE_ARKIME_READ_WRITE_ACCESS" ]]  && \
-      #   echo "role:read_write_access=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_READ_WRITE_ACCESS')" >> "${RBAC_FILE}"
-      # [[ -n "$ROLE_ARKIME_PCAP_ACCESS" ]]  && \
-      #   echo "role:pcap_access=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_PCAP_ACCESS')" >> "${RBAC_FILE}"
-      # [[ -n "$ROLE_ARKIME_HUNT_ACCESS" ]]  && \
-      #   echo "role:hunt_access=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_HUNT_ACCESS')" >> "${RBAC_FILE}"
-      [[ -n "$ROLE_ARKIME_WISE_READ_ACCESS" ]]  && \
-        echo "wiseUser=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_WISE_READ_ACCESS')" >> "${RBAC_FILE}"
-      [[ -n "$ROLE_ARKIME_WISE_READ_WRITE_ACCESS" ]]  && \
-        echo "wiseAdmin=(vals['x-forwarded-roles'] || '').split(',').map(s => s.trim()).includes('$ROLE_ARKIME_WISE_READ_WRITE_ACCESS')" >> "${RBAC_FILE}"
-      echo -e "\n" >> "${RBAC_FILE}"
+      /usr/local/bin/arkime_role_mappings.sh > "${RBAC_FILE}"
       awk '
           FNR==NR { insert_lines[NR] = $0; insert_count = NR; next }
           /^\[custom-fields\]/ && !inserted {

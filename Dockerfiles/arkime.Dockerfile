@@ -55,6 +55,8 @@ ARG WISE=on
 ARG VIEWER=on
 ARG ARKIME_SSL=true
 ARG ARKIME_VIEWER_PORT=8005
+ARG ARKIME_CONT3XT_PORT=3218
+ARG ARKIME_PARLIAMENT_PORT=8008
 #Whether or not Arkime is in charge of deleting old PCAP files to reclaim space
 ARG MANAGE_PCAP_FILES=false
 ARG ARKIME_PCAP_LIBPCAP=false
@@ -91,6 +93,8 @@ ENV WISE=$WISE
 ENV VIEWER=$VIEWER
 ENV ARKIME_SSL=$ARKIME_SSL
 ENV ARKIME_VIEWER_PORT=$ARKIME_VIEWER_PORT
+ENV ARKIME_CONT3XT_PORT=$ARKIME_CONT3XT_PORT
+ENV ARKIME_PARLIAMENT_PORT=$ARKIME_PARLIAMENT_PORT
 ENV MANAGE_PCAP_FILES=$MANAGE_PCAP_FILES
 ENV ARKIME_PCAP_LIBPCAP=$ARKIME_PCAP_LIBPCAP
 ENV AUTO_TAG=$AUTO_TAG
@@ -148,7 +152,7 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
     cd /tmp && \
       sh /usr/local/share/install-verified-binary.sh ./arkime.deb "$(echo "${ARKIME_DEB_URL}" | sed "s/XXX/{arch}/g")" "arkime_${ARKIME_VERSION}-1.debian13_{arch}.deb" && \
       dpkg -i /tmp/arkime.deb && \
-      rm -f ${ARKIME_DIR}/etc/*.systemd.service && \
+      rm -f ${ARKIME_DIR}/etc/*.systemd.service ${ARKIME_DIR}/etc/cont3xt.ini ${ARKIME_DIR}/etc/parliament.ini && \
     mkdir -p "${ARKIME_DIR}"/plugins "${ARKIME_DIR}"/rules && \
       sh /usr/local/share/install-verified-binary.sh "${ARKIME_DIR}/plugins/ja4plus.${DEBARCH}.so" "$(echo "${ARKIME_JA4_SO_URL}" | sed "s/XXX/{arch}/g")" "ja4plus_${ARKIME_VERSION}_linux_{arch}.so" && \
     python3 -m pip install --break-system-packages --no-compile --no-cache-dir -r /usr/local/src/requirements.txt && \
@@ -204,12 +208,12 @@ RUN groupadd --gid $DEFAULT_GID $PGROUP && \
       setcap 'CAP_NET_RAW+eip CAP_NET_ADMIN+eip CAP_IPC_LOCK+eip' $ARKIME_DIR/bin/capture && \
     chown root:${PGROUP} /sbin/ethtool && \
       setcap 'CAP_NET_RAW+eip CAP_NET_ADMIN+eip' /sbin/ethtool && \
-    mkdir -p /var/run/arkime $ARKIME_DIR/logs $ARKIME_DIR/parsers $ARKIME_DIR/lua && \
-    chown -R $PUSER:$PGROUP $ARKIME_DIR/etc $ARKIME_DIR/parsers $ARKIME_DIR/lua $ARKIME_DIR/rules $ARKIME_DIR/logs /var/run/arkime
+    mkdir -p /var/run/arkime $ARKIME_DIR/logs $ARKIME_DIR/parsers $ARKIME_DIR/lua $ARKIME_DIR/parliamentdata && \
+    chown -R $PUSER:$PGROUP $ARKIME_DIR/etc $ARKIME_DIR/parsers $ARKIME_DIR/lua $ARKIME_DIR/rules $ARKIME_DIR/logs $ARKIME_DIR/parliamentdata /var/run/arkime
 #Update Path
 ENV PATH="/opt:$ARKIME_DIR/bin:${PATH}"
 
-EXPOSE 8000 8005 8081
+EXPOSE 3218 8000 8005 8008 8081
 WORKDIR $ARKIME_DIR
 
 ENTRYPOINT ["/usr/bin/tini", \
@@ -219,6 +223,8 @@ ENTRYPOINT ["/usr/bin/tini", \
             "-s", "arkime", \
             "/usr/local/bin/docker_entrypoint.sh"]
 
+# Pass "cont3xt" or "parliament" (docker run arguments, or Kubernetes "args") to
+# run that application instead of the default Arkime services below.
 CMD ["/usr/local/bin/supervisord", "-c", "/etc/supervisord.conf", "-n"]
 
 

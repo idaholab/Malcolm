@@ -127,7 +127,7 @@ local path_role_envs = {
     }},
 
     -- Arkime & related paths
-    { pattern = "^/(arkime|iddash2ark)", roles = {
+    { pattern = "^/(arkime|iddash2ark|cont3xt|parliament)", roles = {
         "ROLE_ADMIN",
         "ROLE_ARKIME_ADMIN",
         "ROLE_ARKIME_HUNT_ACCESS",
@@ -145,7 +145,9 @@ local path_role_envs = {
 --   For some other services (e.g., opensearch in roles_mapping.yml.orig) we are more explicit and just
 --   define all the roles, but this is a convenient way to avoid duplication.
 local uri_role_mappings = {
-    ["^/(arkime|iddash2ark|wise)"] = {
+    -- cont3xt and parliament share the viewer's users database, and each login replaces the
+    --   user's stored roles, so they must be sent the same expanded roles
+    ["^/(arkime|iddash2ark|wise|cont3xt|parliament)"] = {
         { from = "ROLE_ADMIN", to = { "ROLE_ARKIME_ADMIN",
                                       "ROLE_ARKIME_READ_WRITE_ACCESS",
                                       "ROLE_ARKIME_PCAP_ACCESS",
