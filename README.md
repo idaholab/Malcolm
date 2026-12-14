@@ -15,6 +15,13 @@ Although all the open-source tools that make up Malcolm are already available an
 
 In short, Malcolm provides an easily deployable traffic analysis tool suite for network security monitoring.
 
+## <a name="WhatsNew"></a>What's new
+
+* **Cont3xt and Parliament** – The Arkime container image can also run [Cont3xt](docs/arkime.md#ArkimeCont3xt) or [Parliament](docs/arkime.md#ArkimeParliament), selected by the argument passed to it in Docker or Kubernetes (see [Running Cont3xt and Parliament](docs/arkime.md#ArkimeAppsDeployment)). Malcolm's `docker-compose.yml` includes both, at `/cont3xt/` and `/parliament/`.
+* **Arkime configuration includes** – Set `ARKIME_INCLUDES` in `arkime.env` to have Arkime load additional settings on top of the `config.ini` Malcolm generates (see [Environment variable files](docs/malcolm-config.md#MalcolmConfigEnvVars)).
+* **Build errors are reported** – `./scripts/build.sh` now stops with an error when an image build fails or Docker Buildx is missing. The Arkime image build also fails if its IANA or Wireshark data files can't be downloaded (see [Building from source](docs/development.md#Build)).
+* **Local WISE settings stay out of images** – `arkime/etc/wise.ini`, which can hold API keys, is no longer copied into the Arkime image. Rebuild any image built from a configured checkout before sharing it.
+
 ## Documentation
 
 See the [**Malcolm documentation**](docs/README.md).
