@@ -15,7 +15,7 @@ echo "Configuring OpenSearch Security plugin..." >&2
   -cacert /usr/share/opensearch/config/certs/ca.crt \
   -cert /usr/share/opensearch/config/certs/admin.crt \
   -key /usr/share/opensearch/config/certs/admin.key \
-  -h opensearch
+  -h localhost
 
 # These settings need to be done with the "admin certificate"
 #   ("indices:admin/settings/update for '_all' indices is not allowed for a regular user")
