@@ -91,6 +91,11 @@ fi
 # insert quotes around the OpenSearch output pipeline list
 MALCOLM_OPENSEARCH_OUTPUT_PIPELINES=$(printf '"%s"\n' "${OPENSEARCH_OUTPUT_PIPELINE_ADDRESSES//,/\",\"}")
 
+# escape a value for use as the replacement text of a sed "s" command
+function escape_for_sed() {
+  printf '%s' "$1" | sed -e 's/[\\&/]/\\&/g'
+}
+
 # get the username/password for opensearch from the curlrf file(s) for both primary and secondary outputs
 # (I already wrote python code to do this, so sue me)
 OPENSEARCH_USER=
@@ -128,8 +133,8 @@ if [[ "$OPENSEARCH_PRIMARY" == "elasticsearch-remote" ]]; then
     -e 's/^([[:space:]]*)ssl_certificate_verification[[:space:]]*=>[[:space:]]*("?)false("?)$/\1ssl_verification_mode => \2none\3/' \
     "{}" \; 2>/dev/null
 fi
-find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_USER_/${OPENSEARCH_USER}/g" "{}" \; 2>/dev/null
-find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_PASSWORD_/${OPENSEARCH_PASSWORD}/g" "{}" \; 2>/dev/null
+find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_USER_/$(escape_for_sed "${OPENSEARCH_USER}")/g" "{}" \; 2>/dev/null
+find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_PASSWORD_/$(escape_for_sed "${OPENSEARCH_PASSWORD}")/g" "{}" \; 2>/dev/null
 
 find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_SECONDARY_SSL_VERIFICATION_/${OPENSEARCH_SECONDARY_SSL_CERTIFICATE_VERIFICATION}/g" "{}" \; 2>/dev/null
 if [[ "$OPENSEARCH_SECONDARY" == "elasticsearch-remote" ]]; then
@@ -138,8 +143,8 @@ if [[ "$OPENSEARCH_SECONDARY" == "elasticsearch-remote" ]]; then
     -e 's/^([[:space:]]*)ssl_certificate_verification[[:space:]]*=>[[:space:]]*("?)false("?)$/\1ssl_verification_mode => \2none\3/' \
     "{}" \; 2>/dev/null
 fi
-find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_SECONDARY_USER_/${OPENSEARCH_SECONDARY_USER}/g" "{}" \; 2>/dev/null
-find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_SECONDARY_PASSWORD_/${OPENSEARCH_SECONDARY_PASSWORD}/g" "{}" \; 2>/dev/null
+find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_SECONDARY_USER_/$(escape_for_sed "${OPENSEARCH_SECONDARY_USER}")/g" "{}" \; 2>/dev/null
+find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_OPENSEARCH_SECONDARY_PASSWORD_/$(escape_for_sed "${OPENSEARCH_SECONDARY_PASSWORD}")/g" "{}" \; 2>/dev/null
 
 find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_PRIMARY_DATASTORE_TYPE_/${OPENSEARCH_PRIMARY_TYPE}/g" "{}" \; 2>/dev/null
 find "$PIPELINES_DIR" -type f -name "*.conf" -exec sed -i "s/_MALCOLM_LOGSTASH_SECONDARY_DATASTORE_TYPE_/${OPENSEARCH_SECONDARY_TYPE}/g" "{}" \; 2>/dev/null
