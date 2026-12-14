@@ -193,8 +193,8 @@ RUN --mount=type=secret,id=MAXMIND_GEOIP_DB_ACCOUNT_ID,env=MAXMIND_GEOIP_DB_ACCO
     --mount=type=secret,id=MAXMIND_GEOIP_DB_LICENSE_KEY,env=MAXMIND_GEOIP_DB_LICENSE_KEY \
     --mount=type=secret,id=MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL,env=MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL \
     ( /usr/local/bin/maxmind-mmdb-download.sh -o $ARKIME_DIR/etc || true ) && \
-    curl -s -S -L -o $ARKIME_DIR/etc/ipv4-address-space.csv "https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv" && \
-    curl -s -S -L -o $ARKIME_DIR/etc/oui.txt "https://www.wireshark.org/download/automated/data/manuf"
+    curl -f -s -S -L --retry 3 -o $ARKIME_DIR/etc/ipv4-address-space.csv "https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv" && \
+    curl -f -s -S -L --retry 3 -o $ARKIME_DIR/etc/oui.txt "https://www.wireshark.org/download/automated/data/manuf"
 
 RUN groupadd --gid $DEFAULT_GID $PGROUP && \
     useradd -M --uid $DEFAULT_UID --gid $DEFAULT_GID --home $ARKIME_DIR $PUSER && \

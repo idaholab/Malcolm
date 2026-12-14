@@ -30,6 +30,7 @@ opensearch-backup
 arkime-logs
 arkime-raw
 arkime/wiseini
+arkime/etc/wise.ini
 malcolm-iso
 hedgehog-raspi
 nginx/nginx_ldap*.conf
