@@ -1,4 +1,11 @@
-FROM debian:13-slim
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG DEBIAN_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM debian:${DEBIAN_IMAGE_TAG}
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 LABEL maintainer="malcolm@inl.gov"
@@ -25,18 +32,21 @@ USER root
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TERM=xterm
 
-ARG PHP_VERSION=8.4
-ARG BOOTSTRAP_VERSION=3.3.6
+ARG PHP_VERSION
+ARG BOOTSTRAP_VERSION
 
 ENV PHP_VERSION=$PHP_VERSION
 ENV BOOTSTRAP_VERSION=$BOOTSTRAP_VERSION
 
 # Keep the upstream source fixed and verify the exact archive before extracting it.
-ENV HTADMIN_COMMIT="eedf183a951d4b7c6f03beb9b53f1a98fb3de71f"
-ENV HTADMIN_SHA256="66beaeaa2b680f178b9a3260a675c35f8c85f2a6e9db00ac15bdb51fcee9c243"
+ARG HTADMIN_COMMIT
+ENV HTADMIN_COMMIT=$HTADMIN_COMMIT
+ARG HTADMIN_SHA256
+ENV HTADMIN_SHA256=$HTADMIN_SHA256
 ENV HTADMIN_URL="https://codeload.github.com/mmguero-dev/htadmin/tar.gz/${HTADMIN_COMMIT}"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 RUN --mount=type=bind,source=shared/pins/htadmin-assets.sha256,target=/usr/local/share/htadmin-assets.sha256,ro \
@@ -85,7 +95,7 @@ RUN --mount=type=bind,source=shared/pins/htadmin-assets.sha256,target=/usr/local
   apt-get clean -y -q && \
   rm -rf /var/lib/apt/lists/* /var/cache/* /tmp/* /var/tmp/* /var/www/html
 
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/service_check_passthrough.sh /usr/local/bin/
 ADD --chmod=755 container-health-scripts/htadmin.sh /usr/local/bin/container_health.sh

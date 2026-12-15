@@ -372,10 +372,11 @@ if [[ "${CREATE_OS_ARKIME_SESSION_INDEX:-true}" = "true" ]] ; then
             || ( cat "$CURL_OUT" && echo )
         fi
 
-        NODE_COUNT="$(curl "${CURL_CONFIG_PARAMS[@]}" --location --fail --silent -XGET -H "Content-Type: application/json" "$OPENSEARCH_URL_TO_USE/_nodes" 2>/dev/null | jq --raw-output '.nodes | length' 2>/dev/null | head -n 1)"
+        # count only the nodes that can hold new indices' shards (not dedicated cluster manager, coordinating, etc. nodes)
+        NODE_COUNT="$(curl "${CURL_CONFIG_PARAMS[@]}" --location --fail --silent -XGET -H "Content-Type: application/json" "$OPENSEARCH_URL_TO_USE/_nodes" 2>/dev/null | jq --raw-output '[.nodes[] | select(any(.roles[]?; . == "data" or . == "data_hot"))] | length' 2>/dev/null | head -n 1)"
         [[ -z "${NODE_COUNT}" ]] && NODE_COUNT=1
         (( NODE_COUNT < 1 )) && NODE_COUNT=1
-        echo "$DATASTORE_TYPE ($LOOP) node count: ${NODE_COUNT}"
+        echo "$DATASTORE_TYPE ($LOOP) data node count: ${NODE_COUNT}"
 
         #############################################################################################################################
         # Templates

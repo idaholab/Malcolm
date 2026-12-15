@@ -256,6 +256,19 @@ else
   ln -sf "$NGINX_OPENSEARCH_API_501_CONF" "$NGINX_OPENSEARCH_API_LINK"
 fi
 
+# Cont3xt and Parliament are only proxied if their containers exist: NGINX will not
+#   start with an upstream host that does not resolve
+for ARKIME_APP in cont3xt parliament; do
+  if getent hosts "${ARKIME_APP}" >/dev/null 2>&1; then
+    ln -sf "${NGINX_CONF_DIR}/nginx_${ARKIME_APP}_upstream.conf" "${NGINX_CONF_DIR}/nginx_${ARKIME_APP}_upstream_rt.conf"
+    ln -sf "${NGINX_CONF_DIR}/nginx_${ARKIME_APP}_location.conf" "${NGINX_CONF_DIR}/nginx_${ARKIME_APP}_location_rt.conf"
+  else
+    echo "Host \"${ARKIME_APP}\" not found, not proxying /${ARKIME_APP}" >&2
+    ln -sf "$NGINX_BLANK_CONF" "${NGINX_CONF_DIR}/nginx_${ARKIME_APP}_upstream_rt.conf"
+    ln -sf "$NGINX_BLANK_CONF" "${NGINX_CONF_DIR}/nginx_${ARKIME_APP}_location_rt.conf"
+  fi
+done
+
 if [[ "${NETBOX_MODE:-local}" == "local" ]]; then
   # /netbox location points to embedded netbox container
   ln -sf "$NGINX_NETBOX_LOCATION_CONF" "$NGINX_NETBOX_LOCATION_LINK"
@@ -723,6 +736,13 @@ if [[ -f "${NGINX_LANDING_INDEX_HTML}" ]]; then
     NETBOX_DESC="Model and document your <a href=\"/readme/docs/asset-interaction-analysis.html\">network infrastructure</a>"
     NETBOX_LINK="/netbox/"
   fi
+  if getent hosts cont3xt >/dev/null 2>&1; then
+    CONT3XT_DESC="Gather <a href=\"/readme/docs/arkime.html#ArkimeCont3xt\">intelligence</a> on IP addresses, domains, URLs, hashes and other indicators"
+    CONT3XT_LINK="/cont3xt/"
+  else
+    CONT3XT_DESC="<a href=\"/readme/docs/arkime.html#ArkimeCont3xt\">Cont3xt</a> is not running"
+    CONT3XT_LINK="/readme/docs/arkime.html#ArkimeCont3xt"
+  fi
   for HTML in "$(dirname "$(realpath "${NGINX_LANDING_INDEX_HTML}")")"/*.html; do
     sed -i "s@MALCOLM_DASHBOARDS_NAME_REPLACER@${MALCOLM_DASHBOARDS_NAME}@g" "${HTML}" || true
     sed -i "s@MALCOLM_DASHBOARDS_URL_REPLACER@${MALCOLM_DASHBOARDS_URL}@g" "${HTML}" || true
@@ -734,6 +754,8 @@ if [[ -f "${NGINX_LANDING_INDEX_HTML}" ]]; then
     sed -i "s@MALCOLM_NETBOX_TITLE_REPLACER@${NETBOX_TITLE}@g" "${HTML}" || true
     sed -i "s@MALCOLM_NETBOX_DESC_REPLACER@${NETBOX_DESC}@g" "${HTML}" || true
     sed -i "s@MALCOLM_NETBOX_URL_REPLACER@${NETBOX_LINK}@g" "${HTML}" || true
+    sed -i "s@MALCOLM_CONT3XT_DESC_REPLACER@${CONT3XT_DESC}@g" "${HTML}" || true
+    sed -i "s@MALCOLM_CONT3XT_URL_REPLACER@${CONT3XT_LINK}@g" "${HTML}" || true
   done
 fi
 

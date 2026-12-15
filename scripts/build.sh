@@ -15,7 +15,13 @@ if ! (type "$REALPATH" && type "$DIRNAME" && type "$GREP") > /dev/null; then
   exit 1
 fi
 
+function fail() {
+  echo "$1" >&2
+  exit "${2:-1}"
+}
+
 MALCOLM_CONTAINER_RUNTIME="${MALCOLM_CONTAINER_RUNTIME:-docker}"
+DOCKER_BIN=$MALCOLM_CONTAINER_RUNTIME
 DOCKER_COMPOSE_BIN=()
 if $MALCOLM_CONTAINER_RUNTIME compose version >/dev/null 2>&1; then
   DOCKER_COMPOSE_BIN=($MALCOLM_CONTAINER_RUNTIME compose)
@@ -83,15 +89,16 @@ function _cleanup {
 
 # force-navigate to Malcolm base directory (parent of scripts/ directory)
 SCRIPT_PATH="$($DIRNAME $($REALPATH -e "${BASH_SOURCE[0]}"))"
-pushd "$SCRIPT_PATH/.." >/dev/null 2>&1
+pushd "$SCRIPT_PATH/.." >/dev/null 2>&1 || fail "Unable to change to the Malcolm directory \"$SCRIPT_PATH/..\""
+trap "_cleanup" EXIT
 
 # if we need to, make sure the images in the config file has the right arch suffix on them
 if [[ -n "$CONFIG_FILE_TMP" ]] && [[ -n "$IMAGE_ARCH_SUFFIX" ]]; then
-  cp "$CONFIG_FILE" "$CONFIG_FILE_TMP"
-  sed -i "/^[[:space:]]*image:/ s/\$/$IMAGE_ARCH_SUFFIX/" "$CONFIG_FILE_TMP"
+  cp "$CONFIG_FILE" "$CONFIG_FILE_TMP" && \
+    sed -i "/^[[:space:]]*image:/ s/\$/$IMAGE_ARCH_SUFFIX/" "$CONFIG_FILE_TMP" || \
+    fail "Unable to create temporary compose file \"$CONFIG_FILE_TMP\""
   CONFIG_FILE="$CONFIG_FILE_TMP"
 fi
-trap "_cleanup" EXIT
 
 # make sure docker is installed, at this point it's required
 if ! $DOCKER_BIN info >/dev/null 2>&1 ; then
@@ -107,6 +114,12 @@ if (( ${#DOCKER_COMPOSE_BIN[@]} == 0 )); then
   exit 1
 fi
 
+# the images require BuildKit, which Docker provides through its Buildx plugin (Podman has its own builder)
+if [[ "${DOCKER_BIN##*/}" =~ ^docker(\.exe)?$ ]] && ! $DOCKER_BIN buildx version >/dev/null 2>&1; then
+  echo "Docker Buildx is not installed, or not runable as this user." >&2
+  fail "Install the Docker Buildx plugin and try again."
+fi
+
 unset CONFIRMATION
 read -p "Malcolm Docker images will now be built and/or pulled, force full clean (non-cached) rebuild [y/N]? " CONFIRMATION
 CONFIRMATION=${CONFIRMATION:-N}
@@ -117,11 +130,22 @@ BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 MALCOLM_VERSION="$($GREP -P "^\s+image:.*/malcolm/" "$CONFIG_FILE" | awk '{print $2}' | cut -d':' -f2 | uniq -c | sort -nr | awk '{print $2}' | head -n 1)"
 VCS_REVISION="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
-mkdir -p ./config
-pushd ./config >/dev/null 2>&1
+# the versions of the applications in the images, passed to the build as build arguments
+VERSIONS_FILE=versions.env
+[[ -r "$VERSIONS_FILE" ]] || fail "Unable to read \"$VERSIONS_FILE\" in the Malcolm directory"
+VERSION_BUILD_ARGS=()
+while IFS= read -r LINE || [[ -n "$LINE" ]]; do
+  LINE="${LINE%$'\r'}"
+  [[ "$LINE" =~ ^[[:space:]]*(#|$) ]] && continue
+  [[ "$LINE" =~ ^[A-Z0-9_]+=[^[:space:]\"\']+$ ]] || fail "Invalid line in \"$VERSIONS_FILE\": $LINE"
+  VERSION_BUILD_ARGS+=(--build-arg "$LINE")
+done < "$VERSIONS_FILE"
+
+mkdir -p ./config && pushd ./config >/dev/null 2>&1 || fail "Unable to access the \"config\" directory"
 for EXAMPLE_FILE in *.example; do
+  [[ -f "$EXAMPLE_FILE" ]] || continue
   ENV_FILE="${EXAMPLE_FILE%.*}"
-  [[ -f "$ENV_FILE" ]] || cp -n "$EXAMPLE_FILE" "$ENV_FILE"
+  [[ -f "$ENV_FILE" ]] || cp -n "$EXAMPLE_FILE" "$ENV_FILE" || fail "Unable to create \"config/$ENV_FILE\""
 done
 popd >/dev/null 2>&1
 
@@ -162,7 +186,12 @@ BUILD_FLAGS=()
   --build-arg BUILD_DATE="$BUILD_DATE" \
   --build-arg MALCOLM_VERSION="$MALCOLM_VERSION" \
   --build-arg VCS_REVISION="$VCS_REVISION" \
+  "${VERSION_BUILD_ARGS[@]}" \
   "$@"
+BUILD_STATUS=$?
+# without this, a failed build of specific services would exit successfully, and a failed
+#   full build could pass the checks below on the strength of previously built images
+(( BUILD_STATUS == 0 )) || fail "Image build failed (exit status $BUILD_STATUS), see the output above." $BUILD_STATUS
 
 if (( $# == 0 )); then
   # if we built *all* the images, we're going to do some validation that some things got pulled/built correctly
@@ -174,8 +203,6 @@ if (( $# == 0 )); then
     "/var/www/htadmin/htadmin.php;htadmin"
     "/etc/ip_protocol_name_to_number.yaml;logstash"
     "/etc/vendor_macs.yaml;logstash"
-    "/opt/arkime/etc/GeoLite2-ASN.mmdb;arkime"
-    "/opt/arkime/etc/GeoLite2-Country.mmdb;arkime"
     "/opt/arkime/etc/ipv4-address-space.csv;arkime"
     "/opt/arkime/etc/oui.txt;arkime"
     "/opt/arkime/bin/capture;arkime"
@@ -185,6 +212,17 @@ if (( $# == 0 )); then
     "/usr/local/zeek/share/zeek/site/iana_service_map.txt;zeek"
     "/usr/share/nginx/html/index.html;nginx-proxy"
   )
+  # the GeoIP databases are only downloaded given a MaxMind account ID and license key ("0" is the
+  #   unset value from arkime-secret.env.example) or an alternate download URL
+  if [[ -n "$MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL" ]] || \
+     [[ -n "${MAXMIND_ACCOUNT_ID#0}" && -n "${MAXMIND_API_KEY#0}" ]]; then
+    FILES_IN_IMAGES+=(
+      "/opt/arkime/etc/GeoLite2-ASN.mmdb;arkime"
+      "/opt/arkime/etc/GeoLite2-Country.mmdb;arkime"
+    )
+  else
+    echo "No MaxMind account ID and license key (or alternate download URL) set, not checking for GeoIP databases"
+  fi
   for i in ${FILES_IN_IMAGES[@]}; do
     FILE="$(echo "$i" | cut -d';' -f1)"
     IMAGE="$(echo "$i" | cut -d';' -f2)"

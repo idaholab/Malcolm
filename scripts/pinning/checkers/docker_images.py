@@ -5,12 +5,24 @@
 import re
 
 from ..base import Checker, entry_flags
-from ..core import Avail, Candidate, Edit, Item, PinError, is_dockerfile, is_workflow, pick_candidates
+from ..core import (
+    Avail,
+    Candidate,
+    Edit,
+    Item,
+    PinError,
+    find_assignments,
+    is_dockerfile,
+    is_workflow,
+    pick_candidates,
+)
 
 FROM_RE = re.compile(r'(?mi)^[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(?P<ref>[^\s]+)(?:[ \t]+AS[ \t]+(?P<stage>\S+))?')
 COPY_FROM_RE = re.compile(r'(?mi)^[ \t]*COPY\b[^\n]*?--from=(?P<ref>[^\s]+)')
 WORKFLOW_IMAGE_RE = re.compile(r'\bimage=(?P<ref>[^\s"\',]+)')
 TAG_SHAPE_RE = re.compile(r'^(?P<prefix>[^\d]*)(?P<nums>\d+(?:\.\d+)*)(?P<suffix>.*)$')
+# image:${VAR}, where the tag (and any digest) is assigned to VAR elsewhere, e.g. in versions.env
+VAR_TAG_RE = re.compile(r'^(?P<name>[^$]+):\$\{(?P<var>[A-Za-z_][A-Za-z0-9_]*)\}$')
 
 
 def parse_ref(ref):
@@ -61,6 +73,7 @@ class DockerImages(Checker):
 
     def discover(self):
         occurrences = {}
+        variables = set()
         for rel in self.index.text_files(lambda p: is_dockerfile(p) or is_workflow(p)):
             text = self.index.text(rel)
             found = []
@@ -69,7 +82,12 @@ class DockerImages(Checker):
                 for regex in (FROM_RE, COPY_FROM_RE):
                     for m in regex.finditer(text):
                         ref = m.group('ref')
-                        if ref.lower() in stages or ref.isdigit() or ref == 'scratch' or '$' in ref:
+                        if ref.lower() in stages or ref.isdigit() or ref == 'scratch':
+                            continue
+                        if var_tag := VAR_TAG_RE.match(ref):
+                            variables.add((var_tag.group('name'), var_tag.group('var')))
+                            continue
+                        if '$' in ref:
                             continue
                         found.append((m.start('ref'), m.end('ref'), ref))
             else:
@@ -78,7 +96,12 @@ class DockerImages(Checker):
                     if '$' not in ref and ('/' in ref or ':' in ref):
                         found.append((m.start('ref'), m.end('ref'), ref))
             for start, end, ref in found:
-                occurrences.setdefault(ref, []).append((rel, start, end))
+                occurrences.setdefault(ref, []).append((rel, start, end, ''))
+
+        for name, var in sorted(variables):
+            for rel, m in find_assignments(self.index, var):
+                span = (rel, m.start('val'), m.end('val'), f'{name}:')
+                occurrences.setdefault(f'{name}:{m.group("val")}', []).append(span)
 
         overrides = self.catalog.section('docker_images')
         items = []
@@ -86,7 +109,7 @@ class DockerImages(Checker):
             name, registry, repo, tag, digest = parse_ref(ref)
             entry = overrides.get(name) or {}
             item = Item(self.category, name, (tag or '(no tag)') + (f'@{digest[:19]}…' if digest else ''))
-            item.locations = [self.index.location(rel, start) for rel, start, _ in spans]
+            item.locations = [self.index.location(rel, start) for rel, start, _, _ in spans]
             item.data.update(ref=ref, spans=spans, registry=registry, repo=repo, tag=tag, digest=digest, entry=entry)
             entry_flags(item, entry)
             page = registry_page(registry, repo)
@@ -159,9 +182,9 @@ class DockerImages(Checker):
             digest = cand.data.get('digest') or self.net.registry_digest(d['registry'], d['repo'], new_tag)
             new_ref += f'@{digest}'
         out = []
-        for rel, start, end in d['spans']:
+        for rel, start, end, prefix in d['spans']:
             old = self.index.text(rel)[start:end]
-            if old != d['ref']:
+            if prefix + old != d['ref']:
                 raise PinError(f'{rel}: expected {d["ref"]} at offset {start}')
-            out.append(Edit(rel, start, end, old, new_ref))
+            out.append(Edit(rel, start, end, old, new_ref[len(prefix) :]))
         return out

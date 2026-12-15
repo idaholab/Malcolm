@@ -1,4 +1,11 @@
-FROM debian:13-slim
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG DEBIAN_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM debian:${DEBIAN_IMAGE_TAG}
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 LABEL maintainer="malcolm@inl.gov"
@@ -46,23 +53,29 @@ ENV DASHBOARDS_TIMEPICKER_FROM=$DASHBOARDS_TIMEPICKER_FROM
 ENV DASHBOARDS_TIMEPICKER_TO=$DASHBOARDS_TIMEPICKER_TO
 ENV PATH="/data:${PATH}"
 
-ENV SUPERCRONIC_VERSION="0.2.52"
+ARG SUPERCRONIC_VERSION
+ENV SUPERCRONIC_VERSION=$SUPERCRONIC_VERSION
 ENV SUPERCRONIC_URL="https://github.com/aptible/supercronic/releases/download/v$SUPERCRONIC_VERSION/supercronic-linux-"
 ENV SUPERCRONIC_CRONTAB="/etc/crontab"
 
-ENV YQ_VERSION="4.54.3"
+ARG YQ_VERSION
+ENV YQ_VERSION=$YQ_VERSION
 ENV YQ_URL="https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 # Keep the ECS schema revision and archive digest in sync when updating.
-ENV ECS_VERSION="9.5.0"
-ENV ECS_COMMIT="401807e0547301525acd28c4fb667203fec66d59"
-ENV ECS_SHA256="8cc199dba1510d14e5623b52dadf03b5da0f3e7bfca0ef5d7a34a7f6d766f3cd"
+ARG ECS_VERSION
+ENV ECS_VERSION=$ECS_VERSION
+ARG ECS_COMMIT
+ENV ECS_COMMIT=$ECS_COMMIT
+ARG ECS_SHA256
+ENV ECS_SHA256=$ECS_SHA256
 ENV ECS_SOURCE_URL="https://codeload.github.com/elastic/ecs/tar.gz/${ECS_COMMIT}"
 
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD dashboards/dashboards /opt/dashboards
 ADD dashboards/anomaly_detectors /opt/anomaly_detectors
 # TODO: restore after we resolve cisagov/Malcolm#746

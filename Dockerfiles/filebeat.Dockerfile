@@ -1,4 +1,11 @@
-FROM docker.elastic.co/beats/filebeat-oss:9.5.7
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG FILEBEAT_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM docker.elastic.co/beats/filebeat-oss:${FILEBEAT_IMAGE_TAG}
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 LABEL maintainer="malcolm@inl.gov"
@@ -72,20 +79,25 @@ ARG FILEBEAT_SYSLOG_TCP_LISTEN=false
 ARG FILEBEAT_SYSLOG_UDP_LISTEN=false
 ARG PCAP_NODE_NAME=malcolm
 
-ENV SUPERCRONIC_VERSION="0.2.52"
+ARG SUPERCRONIC_VERSION
+ENV SUPERCRONIC_VERSION=$SUPERCRONIC_VERSION
 ENV SUPERCRONIC_URL="https://github.com/aptible/supercronic/releases/download/v$SUPERCRONIC_VERSION/supercronic-linux-"
 ENV SUPERCRONIC_CRONTAB="/etc/crontab"
 
-ENV TINI_VERSION=v0.19.0
+ARG TINI_VERSION
+ENV TINI_VERSION=$TINI_VERSION
 ENV TINI_URL=https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini
 
-ENV YQ_VERSION="4.54.3"
+ARG YQ_VERSION
+ENV YQ_VERSION=$YQ_VERSION
 ENV YQ_URL="https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
-ENV EVTX_VERSION="0.15.1"
+ARG EVTX_VERSION
+ENV EVTX_VERSION=$EVTX_VERSION
 ENV EVTX_URL="https://github.com/omerbenamram/evtx/releases/download/v${EVTX_VERSION}/evtx_dump-v${EVTX_VERSION}-XXX-unknown-linux-gnu"
 
 USER root
@@ -133,7 +145,7 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
     microdnf clean all && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/service_check_passthrough.sh /usr/local/bin/
 ADD --chmod=755 container-health-scripts/filebeat.sh /usr/local/bin/container_health.sh

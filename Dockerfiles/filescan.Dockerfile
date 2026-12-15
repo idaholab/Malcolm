@@ -1,4 +1,11 @@
-FROM python:3.15-slim-trixie
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG PYTHON_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM python:${PYTHON_IMAGE_TAG}
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 
@@ -53,14 +60,17 @@ ENV TERM=xterm
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-ENV SUPERCRONIC_VERSION="0.2.52"
+ARG SUPERCRONIC_VERSION
+ENV SUPERCRONIC_VERSION=$SUPERCRONIC_VERSION
 ENV SUPERCRONIC_URL="https://github.com/aptible/supercronic/releases/download/v$SUPERCRONIC_VERSION/supercronic-linux-"
 ENV SUPERCRONIC_CRONTAB="/etc/crontab"
 
-ENV YQ_VERSION="4.54.3"
+ARG YQ_VERSION
+ENV YQ_VERSION=$YQ_VERSION
 ENV YQ_URL="https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 ENV STRELKA_HOST=$STRELKA_HOST
@@ -155,7 +165,7 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
         apt-get clean -y -q ; \
         rm -rf /install-filescan /var/lib/apt/lists/* /var/cache/* /tmp/* /var/tmp/* /usr/lib/x86_64-linux-gnu/*.a
 
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD --chmod=755 container-health-scripts/filescan.sh /usr/local/bin/container_health.sh
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/prune_files.sh /usr/local/bin/

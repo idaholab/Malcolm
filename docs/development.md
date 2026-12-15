@@ -58,6 +58,18 @@ Building the Malcolm images from scratch requires Internet access to pull source
 $ ./scripts/build.sh
 ```
 
+A `GITHUB_TOKEN` environment variable is optional. If it's set, it's used to look up repository information through the GitHub API while generating the documentation in the `nginx-proxy` image; without it, GitHub allows only a limited number of those requests. A token that is set but invalid or expired makes the build fail.
+
+MaxMind GeoIP databases are also optional. They're downloaded into the `arkime` image if `MAXMIND_GEOIP_DB_ACCOUNT_ID` and `MAXMIND_GEOIP_DB_LICENSE_KEY` are set in the environment or in `config/arkime-secret.env`, or if `MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL` is set in the environment. Without them, `./scripts/build.sh` doesn't check for the databases. If you add them after a build, answer `y` to force a full rebuild, as otherwise the cached image layer without the databases is reused.
+
+### <a name="BuildVersions"></a> Changing application versions
+
+The versions of the applications and tools built into the images are set in [`versions.env`]({{ site.github.repository_url }}/tree/{{ site.github.build_revision }}/versions.env): base image tags (e.g., `ZEEK_IMAGE_TAG`), application versions (e.g., `ARKIME_VERSION`), and tools (e.g., `YQ_VERSION`). Edit the value there and run `./scripts/build.sh` again. Keep in mind:
+
+* Many downloads are verified, so their checksum has to change with their version: the matching `*_SHA256` line in `versions.env`, or the entry in `shared/pins/binaries.sha256`. The build fails if they don't match. `./scripts/update_pins.py --apply` updates both (see [Updating a Pin](contributing-guide-code-provenance.md#UpdatingAPin)).
+* The Dockerfiles have no default versions, so a direct `docker build` or `docker compose build` needs each line of `versions.env` passed as a `--build-arg`. `./scripts/build.sh` and the GitHub workflows do this for you.
+* Python and npm packages, Zeek plugins and NGINX modules are not in `versions.env`; they're pinned next to where they are used. The ISO and Raspberry Pi builds also keep their own versions.
+
 Then, go take a walk or something since it will be a while. When you are done, you can run `docker images` and see if you have fresh images for:
 
 * `ghcr.io/idaholab/malcolm/api` (based on `python:3-slim`)

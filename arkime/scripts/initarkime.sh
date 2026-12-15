@@ -22,17 +22,7 @@ rm -f /var/run/arkime/initialized /var/run/arkime/runwise
 
 if [[ "${ARKIME_SSL:-true}" != "false" ]]; then
   # make sure TLS certificates exist prior to starting up
-  CERT_FILE=$ARKIME_DIR/etc/viewer.crt
-  KEY_FILE=$ARKIME_DIR/etc/viewer.key
-  if ( [[ ! -f "$CERT_FILE" ]] || [[ ! -f "$KEY_FILE" ]] ) && [[ -x /usr/local/bin/self_signed_key_gen.sh ]]; then
-    rm -f "$CERT_FILE" "$KEY_FILE" ./newcerts
-    pushd $ARKIME_DIR/etc/ >/dev/null 2>&1
-    /usr/local/bin/self_signed_key_gen.sh -n -o ./newcerts >/dev/null 2>&1
-    mv ./newcerts/server.crt "$CERT_FILE"
-    mv ./newcerts/server.key "$KEY_FILE"
-    rm -rf ./newcerts
-    popd >/dev/null 2>&1
-  fi
+  /usr/local/bin/arkime_cert_setup.sh
 fi
 
 if [[ "$MALCOLM_PROFILE" == "malcolm" ]]; then
@@ -58,15 +48,15 @@ if [[ "$MALCOLM_PROFILE" == "malcolm" ]]; then
 
   echo "Giving ${OPENSEARCH_PRIMARY} time to start..."
   if /usr/local/bin/opensearch_status.sh 2>&1; then
-    NODE_COUNT="$(curl "${CURL_CONFIG_PARAMS[@]}" -fs -XGET -H'Content-Type: application/json' "${OPENSEARCH_URL}/_nodes" 2>/dev/null | jq --raw-output '.nodes | length' 2>/dev/null | head -n 1)"
-    echo "${OPENSEARCH_PRIMARY} is running! (nodes: ${NODE_COUNT})"
+    NODE_COUNT="$(curl "${CURL_CONFIG_PARAMS[@]}" -fs -XGET -H'Content-Type: application/json' "${OPENSEARCH_URL}/_nodes" 2>/dev/null | jq --raw-output '[.nodes[] | select(any(.roles[]?; . == "data" or . == "data_hot"))] | length' 2>/dev/null | head -n 1)"
+    echo "${OPENSEARCH_PRIMARY} is running! (data nodes: ${NODE_COUNT})"
   fi
-  [[ -z "${NODE_COUNT}" ]] && NODE_COUNT=1
+  ( [[ -z "${NODE_COUNT}" ]] || (( NODE_COUNT < 1 )) ) && NODE_COUNT=1
 
 
   DB_INIT_ARGS=()
   if [[ -n "${ARKIME_INIT_SHARDS}" ]]; then
-    # cannot set "shards" greater than the number of nodes
+    # cannot set "shards" greater than the number of data nodes
     (( ARKIME_INIT_SHARDS > NODE_COUNT )) && ARKIME_INIT_SHARDS=$NODE_COUNT
     DB_INIT_ARGS+=( --shards ) && DB_INIT_ARGS+=( "${ARKIME_INIT_SHARDS}" )
   fi

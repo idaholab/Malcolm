@@ -577,6 +577,93 @@ services:
       retries: 3
       start_period: 210s
     stop_grace_period: 30s
+  cont3xt:
+    image: ghcr.io/idaholab/malcolm/arkime:26.12.0
+    command: ["cont3xt"]
+    profiles: ["malcolm"]
+    logging:
+      driver: local
+      options:
+        max-size: 200m
+        max-file: 2
+        compress: "false"
+    restart: "no"
+    stdin_open: false
+    tty: true
+    hostname: cont3xt
+    networks:
+    - default
+    env_file:
+    - ./config/process.env
+    - ./config/ssl.env
+    - ./config/opensearch.env
+    - ./config/auth-common.env
+    - ./config/arkime.env
+    - ./config/arkime-secret.env
+    volumes:
+    - type: bind
+      bind:
+        create_host_path: false
+      source: ./nginx/ca-trust
+      target: /var/local/ca-trust
+      read_only: true
+    - type: bind
+      bind:
+        create_host_path: false
+      source: ./.opensearch.primary.curlrc
+      target: /var/local/curlrc/.opensearch.primary.curlrc
+      read_only: true
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/container_health.sh"]
+      interval: 90s
+      timeout: 30s
+      retries: 3
+      start_period: 210s
+    stop_grace_period: 30s
+  parliament:
+    image: ghcr.io/idaholab/malcolm/arkime:26.12.0
+    command: ["parliament"]
+    profiles: ["malcolm"]
+    logging:
+      driver: local
+      options:
+        max-size: 200m
+        max-file: 2
+        compress: "false"
+    restart: "no"
+    stdin_open: false
+    tty: true
+    hostname: parliament
+    networks:
+    - default
+    env_file:
+    - ./config/process.env
+    - ./config/ssl.env
+    - ./config/opensearch.env
+    - ./config/auth-common.env
+    - ./config/arkime.env
+    - ./config/arkime-secret.env
+    volumes:
+    - type: bind
+      bind:
+        create_host_path: false
+      source: ./nginx/ca-trust
+      target: /var/local/ca-trust
+      read_only: true
+    - type: bind
+      bind:
+        create_host_path: false
+      source: ./.opensearch.primary.curlrc
+      target: /var/local/curlrc/.opensearch.primary.curlrc
+      read_only: true
+    - arkime-parliament-data:/opt/arkime/parliamentdata
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/container_health.sh"]
+      interval: 90s
+      timeout: 30s
+      retries: 3
+      start_period: 210s
+    stop_grace_period: 30s
   zeek:
     build:
       context: .
@@ -1612,12 +1699,14 @@ services:
     depends_on:
     - api
     - arkime
+    - cont3xt
     - dashboards
     - filescan
     - htadmin
     - keycloak
     - netbox
     - opensearch
+    - parliament
     - upload
     ports:
     - 0.0.0.0:443:443
@@ -1677,6 +1766,7 @@ secrets:
     environment: MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL
 
 volumes:
+  arkime-parliament-data:
   dashboards-helper-data-init:
   filebeat-logs-registry:
   filebeat-nginx-registry:

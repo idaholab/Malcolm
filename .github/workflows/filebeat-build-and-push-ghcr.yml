@@ -17,6 +17,7 @@ on:
       - 'shared/bin/opensearch_status.sh'
       - 'shared/bin/service_check_passthrough.sh'
       - 'shared/bin/watch_common.py'
+      - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:
   repository_dispatch:

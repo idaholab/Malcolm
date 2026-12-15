@@ -1,9 +1,14 @@
 # syntax=docker/dockerfile:1
+# check=skip=InvalidDefaultArgInFrom
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
+
+# image versions are set in versions.env
+ARG JEKYLL_IMAGE_TAG
+ARG ALPINE_IMAGE_TAG
 
 ####################################################################################
 # first build documentation with jekyll
-FROM ghcr.io/mmguero-dev/jekyll:latest@sha256:8649ddf866df7b79d1d297b3b6eaff91cde1fbde01f1f4406625e254584c9eca AS docbuild
+FROM ghcr.io/mmguero-dev/jekyll:${JEKYLL_IMAGE_TAG} AS docbuild
 
 ARG VCS_REVISION
 ENV VCS_REVISION=$VCS_REVISION
@@ -18,8 +23,10 @@ ADD --chmod=644 https://use.fontawesome.com/releases/v4.7.0/css/font-awesome-css
 WORKDIR /site
 
 # build documentation, remove unnecessary files, then massage a bit to work nicely with NGINX (which will be serving it)
-#   GITHUB_TOKEN is provided as a build secret (not a build argument) so it is not recorded in the image history
+#   GITHUB_TOKEN is provided as a build secret (not a build argument) so it is not recorded in the image history.
+#   It's optional: an empty value is unset, as Jekyll would send it to GitHub as a (rejected) credential.
 RUN --mount=type=secret,id=GITHUB_TOKEN,env=JEKYLL_GITHUB_TOKEN \
+    if [ -z "$JEKYLL_GITHUB_TOKEN" ]; then unset JEKYLL_GITHUB_TOKEN; fi && \
     find /site -type f -name "*.md" -exec sed -i "s/{{[[:space:]]*site.github.build_revision[[:space:]]*}}/$VCS_REVISION/g" "{}" \; && \
     sed -i "s/^\(show_downloads:\).*/\1 false/" /site/_config.yml && \
     sed -i "s/^\(offline_mode:\).*/\1 true/" /site/_config.yml && \
@@ -49,13 +56,13 @@ RUN --mount=type=secret,id=GITHUB_TOKEN,env=JEKYLL_GITHUB_TOKEN \
     find /site/_site -type f -name "*.html" -exec sed -i 's@\(href=\)"/"@\1"/readme/"@g' "{}" \;
 
 # obtain openresty source code bundle from download site or Git
-FROM alpine:3.24 AS getresty
+FROM alpine:${ALPINE_IMAGE_TAG} AS getresty
 
 # OPENRESTY_VERSION can be like "1.29.2.4" or "318a52b814ef903066002ffa3166b7714b3b9c6f"
-ARG OPENRESTY_VERSION=1.31.9.1
+ARG OPENRESTY_VERSION
 ENV OPENRESTY_VERSION=$OPENRESTY_VERSION
 # SHA-256 of openresty-${OPENRESTY_VERSION}.tar.gz; only used for release versions (a commit checkout is verified by git)
-ARG OPENRESTY_SHA256=71d49935bdc186dafc1f4b0a8ba44dba1bf4abc8ca52d4621f2039ec8fdcc95f
+ARG OPENRESTY_SHA256
 
 RUN set -e; \
     apk update --no-cache; \
@@ -79,7 +86,7 @@ RUN set -e; \
     fi
 
 # build NGINX image
-FROM alpine:3.24
+FROM alpine:${ALPINE_IMAGE_TAG}
 
 LABEL maintainer="malcolm@inl.gov"
 LABEL org.opencontainers.image.authors='malcolm@inl.gov'
@@ -249,7 +256,8 @@ ADD --checksum=sha256:ad6157926c1622ba4e1d03d478f1541368524bfc46f51e42fe0d945f7e
 
 ADD --chmod=644 nginx/requirements.txt /usr/local/src/requirements.txt
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/local/share/install-verified-binary.sh,ro \
