@@ -136,11 +136,13 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
       libmaxminddb0 \
       libpcap0.8 \
       libpcre2-8-0 \
+      libpq5 \
       libpython3.13 \
       librdkafka1 \
       libssl3 \
       libtool \
       libwww-perl \
+      libxdp1 \
       libyaml-0-2 \
       libyaml-dev \
       libyara10 \

@@ -17,6 +17,7 @@ In short, Malcolm provides an easily deployable traffic analysis tool suite for 
 
 ## <a name="WhatsNew"></a>What's new
 
+* **Arkime 7.0.0-rc2** – The Arkime image is built from the [7.0.0-rc2](https://github.com/arkime/arkime/releases/tag/v7.0.0-rc2) release candidate. An existing Arkime 6 database is upgraded when the container starts. Arkime 7 changes some defaults and settings, so read its [release notes](https://github.com/arkime/arkime/releases/tag/v7.0.0-rc2) first.
 * **Cont3xt and Parliament** – The Arkime container image can also run [Cont3xt](docs/arkime.md#ArkimeCont3xt) or [Parliament](docs/arkime.md#ArkimeParliament), selected by the argument passed to it in Docker or Kubernetes (see [Running Cont3xt and Parliament](docs/arkime.md#ArkimeAppsDeployment)). Malcolm's `docker-compose.yml` includes both, at `/cont3xt/` and `/parliament/`.
 * **Arkime configuration includes** – Set `ARKIME_INCLUDES` in `arkime.env` to have Arkime load additional settings on top of the `config.ini` Malcolm generates (see [Environment variable files](docs/malcolm-config.md#MalcolmConfigEnvVars)).
 * **Application versions in one place** – The versions of the applications and tools built into the container images are now set in [`versions.env`](versions.env) (see [Changing application versions](docs/development.md#BuildVersions)).
