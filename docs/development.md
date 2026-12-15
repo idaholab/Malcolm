@@ -60,6 +60,8 @@ $ ./scripts/build.sh
 
 A `GITHUB_TOKEN` environment variable is optional. If it's set, it's used to look up repository information through the GitHub API while generating the documentation in the `nginx-proxy` image; without it, GitHub allows only a limited number of those requests. A token that is set but invalid or expired makes the build fail.
 
+MaxMind GeoIP databases are also optional. They're downloaded into the `arkime` image if `MAXMIND_GEOIP_DB_ACCOUNT_ID` and `MAXMIND_GEOIP_DB_LICENSE_KEY` are set in the environment or in `config/arkime-secret.env`, or if `MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL` is set in the environment. Without them, `./scripts/build.sh` doesn't check for the databases. If you add them after a build, answer `y` to force a full rebuild, as otherwise the cached image layer without the databases is reused.
+
 ### <a name="BuildVersions"></a> Changing application versions
 
 The versions of the applications and tools built into the images are set in [`versions.env`]({{ site.github.repository_url }}/tree/{{ site.github.build_revision }}/versions.env): base image tags (e.g., `ZEEK_IMAGE_TAG`), application versions (e.g., `ARKIME_VERSION`), and tools (e.g., `YQ_VERSION`). Edit the value there and run `./scripts/build.sh` again. Keep in mind:

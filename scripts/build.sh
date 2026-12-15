@@ -203,8 +203,6 @@ if (( $# == 0 )); then
     "/var/www/htadmin/htadmin.php;htadmin"
     "/etc/ip_protocol_name_to_number.yaml;logstash"
     "/etc/vendor_macs.yaml;logstash"
-    "/opt/arkime/etc/GeoLite2-ASN.mmdb;arkime"
-    "/opt/arkime/etc/GeoLite2-Country.mmdb;arkime"
     "/opt/arkime/etc/ipv4-address-space.csv;arkime"
     "/opt/arkime/etc/oui.txt;arkime"
     "/opt/arkime/bin/capture;arkime"
@@ -214,6 +212,17 @@ if (( $# == 0 )); then
     "/usr/local/zeek/share/zeek/site/iana_service_map.txt;zeek"
     "/usr/share/nginx/html/index.html;nginx-proxy"
   )
+  # the GeoIP databases are only downloaded given a MaxMind account ID and license key ("0" is the
+  #   unset value from arkime-secret.env.example) or an alternate download URL
+  if [[ -n "$MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL" ]] || \
+     [[ -n "${MAXMIND_ACCOUNT_ID#0}" && -n "${MAXMIND_API_KEY#0}" ]]; then
+    FILES_IN_IMAGES+=(
+      "/opt/arkime/etc/GeoLite2-ASN.mmdb;arkime"
+      "/opt/arkime/etc/GeoLite2-Country.mmdb;arkime"
+    )
+  else
+    echo "No MaxMind account ID and license key (or alternate download URL) set, not checking for GeoIP databases"
+  fi
   for i in ${FILES_IN_IMAGES[@]}; do
     FILE="$(echo "$i" | cut -d';' -f1)"
     IMAGE="$(echo "$i" | cut -d';' -f2)"
