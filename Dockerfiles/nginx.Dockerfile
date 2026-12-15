@@ -23,8 +23,10 @@ ADD --chmod=644 https://use.fontawesome.com/releases/v4.7.0/css/font-awesome-css
 WORKDIR /site
 
 # build documentation, remove unnecessary files, then massage a bit to work nicely with NGINX (which will be serving it)
-#   GITHUB_TOKEN is provided as a build secret (not a build argument) so it is not recorded in the image history
+#   GITHUB_TOKEN is provided as a build secret (not a build argument) so it is not recorded in the image history.
+#   It's optional: an empty value is unset, as Jekyll would send it to GitHub as a (rejected) credential.
 RUN --mount=type=secret,id=GITHUB_TOKEN,env=JEKYLL_GITHUB_TOKEN \
+    if [ -z "$JEKYLL_GITHUB_TOKEN" ]; then unset JEKYLL_GITHUB_TOKEN; fi && \
     find /site -type f -name "*.md" -exec sed -i "s/{{[[:space:]]*site.github.build_revision[[:space:]]*}}/$VCS_REVISION/g" "{}" \; && \
     sed -i "s/^\(show_downloads:\).*/\1 false/" /site/_config.yml && \
     sed -i "s/^\(offline_mode:\).*/\1 true/" /site/_config.yml && \

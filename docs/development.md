@@ -58,6 +58,8 @@ Building the Malcolm images from scratch requires Internet access to pull source
 $ ./scripts/build.sh
 ```
 
+A `GITHUB_TOKEN` environment variable is optional. If it's set, it's used to look up repository information through the GitHub API while generating the documentation in the `nginx-proxy` image; without it, GitHub allows only a limited number of those requests. A token that is set but invalid or expired makes the build fail.
+
 ### <a name="BuildVersions"></a> Changing application versions
 
 The versions of the applications and tools built into the images are set in [`versions.env`]({{ site.github.repository_url }}/tree/{{ site.github.build_revision }}/versions.env): base image tags (e.g., `ZEEK_IMAGE_TAG`), application versions (e.g., `ARKIME_VERSION`), and tools (e.g., `YQ_VERSION`). Edit the value there and run `./scripts/build.sh` again. Keep in mind:
