@@ -364,7 +364,7 @@ Done. Updated ./hardening_manifest.yaml from 26.08.0 to 26.09.0.
 
 ## 3. Perform manual updates to the hardening manifests and Dockerfiles
 
-Review the [`./Dockerfiles`]({{ site.github.repository_url }}/blob/{{ site.github.build_revision }}/Dockerfiles) of the [latest Malcolm release]({{ site.github.repository_url }}/releases/latest) and make note of all other changes not covered by the automatic version bumps in the previous step. These may include:
+Review the [`./Dockerfiles`]({{ site.github.repository_url }}/blob/{{ site.github.build_revision }}/Dockerfiles) of the [latest Malcolm release]({{ site.github.repository_url }}/releases/latest) and and [`versions.env`]({{ site.github.repository_url }}/blob/{{ site.github.build_revision }}/versions.env) (where image tags and tool versions are set) and make note of all other changes not covered by the automatic version bumps in the previous step. These may include:
 
 * Changes to base Docker images (`BASE_IMAGE` and `BASE_TAG`)
 * Version updates of included tools like [`supercronic`](github.com/aptible/supercronic) or [`yq`](https://github.com/mikefarah/yq)

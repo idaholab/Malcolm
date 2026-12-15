@@ -96,6 +96,8 @@ Require SSL certificate validation for OpenSearch/Elasticsearch communication? (
 …
 ```
 
+> **Note:** don't use double quotes (`"`) in the passwords for remote OpenSearch or Elasticsearch accounts. Malcolm doesn't handle them reliably, and connections to the data store may fail.
+
 These files are created with permissions such that only the user account running Malcolm can access them:
 
 ```

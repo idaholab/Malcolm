@@ -1,7 +1,14 @@
 # syntax=docker/dockerfile:1
+# check=skip=InvalidDefaultArgInFrom
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 
-FROM debian:13-slim
+# image versions are set in versions.env
+ARG DEBIAN_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM debian:${DEBIAN_IMAGE_TAG}
 
 LABEL maintainer="malcolm@inl.gov"
 LABEL org.opencontainers.image.authors='malcolm@inl.gov'
@@ -34,11 +41,13 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 ENV ARKIME_DIR="/opt/arkime"
-ENV ARKIME_VERSION="6.9.2"
+ARG ARKIME_VERSION
+ENV ARKIME_VERSION=$ARKIME_VERSION
 ENV ARKIME_DEB_URL="https://github.com/arkime/arkime/releases/download/v${ARKIME_VERSION}/arkime_${ARKIME_VERSION}-1.debian13_XXX.deb"
 ENV ARKIME_JA4_SO_URL="https://github.com/arkime/arkime/releases/download/v${ARKIME_VERSION}/ja4plus.XXX.so"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 ENV ARKIME_LOCALELASTICSEARCH=no
@@ -55,6 +64,8 @@ ARG WISE=on
 ARG VIEWER=on
 ARG ARKIME_SSL=true
 ARG ARKIME_VIEWER_PORT=8005
+ARG ARKIME_CONT3XT_PORT=3218
+ARG ARKIME_PARLIAMENT_PORT=8008
 #Whether or not Arkime is in charge of deleting old PCAP files to reclaim space
 ARG MANAGE_PCAP_FILES=false
 ARG ARKIME_PCAP_LIBPCAP=false
@@ -91,6 +102,8 @@ ENV WISE=$WISE
 ENV VIEWER=$VIEWER
 ENV ARKIME_SSL=$ARKIME_SSL
 ENV ARKIME_VIEWER_PORT=$ARKIME_VIEWER_PORT
+ENV ARKIME_CONT3XT_PORT=$ARKIME_CONT3XT_PORT
+ENV ARKIME_PARLIAMENT_PORT=$ARKIME_PARLIAMENT_PORT
 ENV MANAGE_PCAP_FILES=$MANAGE_PCAP_FILES
 ENV ARKIME_PCAP_LIBPCAP=$ARKIME_PCAP_LIBPCAP
 ENV AUTO_TAG=$AUTO_TAG
@@ -148,7 +161,7 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
     cd /tmp && \
       sh /usr/local/share/install-verified-binary.sh ./arkime.deb "$(echo "${ARKIME_DEB_URL}" | sed "s/XXX/{arch}/g")" "arkime_${ARKIME_VERSION}-1.debian13_{arch}.deb" && \
       dpkg -i /tmp/arkime.deb && \
-      rm -f ${ARKIME_DIR}/etc/*.systemd.service && \
+      rm -f ${ARKIME_DIR}/etc/*.systemd.service ${ARKIME_DIR}/etc/cont3xt.ini ${ARKIME_DIR}/etc/parliament.ini && \
     mkdir -p "${ARKIME_DIR}"/plugins "${ARKIME_DIR}"/rules && \
       sh /usr/local/share/install-verified-binary.sh "${ARKIME_DIR}/plugins/ja4plus.${DEBARCH}.so" "$(echo "${ARKIME_JA4_SO_URL}" | sed "s/XXX/{arch}/g")" "ja4plus_${ARKIME_VERSION}_linux_{arch}.so" && \
     python3 -m pip install --break-system-packages --no-compile --no-cache-dir -r /usr/local/src/requirements.txt && \
@@ -161,7 +174,7 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
       rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 # add configuration and scripts
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/service_check_passthrough.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/self_signed_key_gen.sh /usr/local/bin/
@@ -189,8 +202,8 @@ RUN --mount=type=secret,id=MAXMIND_GEOIP_DB_ACCOUNT_ID,env=MAXMIND_GEOIP_DB_ACCO
     --mount=type=secret,id=MAXMIND_GEOIP_DB_LICENSE_KEY,env=MAXMIND_GEOIP_DB_LICENSE_KEY \
     --mount=type=secret,id=MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL,env=MAXMIND_GEOIP_DB_ALTERNATE_DOWNLOAD_URL \
     ( /usr/local/bin/maxmind-mmdb-download.sh -o $ARKIME_DIR/etc || true ) && \
-    curl -s -S -L -o $ARKIME_DIR/etc/ipv4-address-space.csv "https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv" && \
-    curl -s -S -L -o $ARKIME_DIR/etc/oui.txt "https://www.wireshark.org/download/automated/data/manuf"
+    curl -f -s -S -L --retry 3 -o $ARKIME_DIR/etc/ipv4-address-space.csv "https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv" && \
+    curl -f -s -S -L --retry 3 -o $ARKIME_DIR/etc/oui.txt "https://www.wireshark.org/download/automated/data/manuf"
 
 RUN groupadd --gid $DEFAULT_GID $PGROUP && \
     useradd -M --uid $DEFAULT_UID --gid $DEFAULT_GID --home $ARKIME_DIR $PUSER && \
@@ -204,12 +217,12 @@ RUN groupadd --gid $DEFAULT_GID $PGROUP && \
       setcap 'CAP_NET_RAW+eip CAP_NET_ADMIN+eip CAP_IPC_LOCK+eip' $ARKIME_DIR/bin/capture && \
     chown root:${PGROUP} /sbin/ethtool && \
       setcap 'CAP_NET_RAW+eip CAP_NET_ADMIN+eip' /sbin/ethtool && \
-    mkdir -p /var/run/arkime $ARKIME_DIR/logs $ARKIME_DIR/parsers $ARKIME_DIR/lua && \
-    chown -R $PUSER:$PGROUP $ARKIME_DIR/etc $ARKIME_DIR/parsers $ARKIME_DIR/lua $ARKIME_DIR/rules $ARKIME_DIR/logs /var/run/arkime
+    mkdir -p /var/run/arkime $ARKIME_DIR/logs $ARKIME_DIR/parsers $ARKIME_DIR/lua $ARKIME_DIR/parliamentdata && \
+    chown -R $PUSER:$PGROUP $ARKIME_DIR/etc $ARKIME_DIR/parsers $ARKIME_DIR/lua $ARKIME_DIR/rules $ARKIME_DIR/logs $ARKIME_DIR/parliamentdata /var/run/arkime
 #Update Path
 ENV PATH="/opt:$ARKIME_DIR/bin:${PATH}"
 
-EXPOSE 8000 8005 8081
+EXPOSE 3218 8000 8005 8008 8081
 WORKDIR $ARKIME_DIR
 
 ENTRYPOINT ["/usr/bin/tini", \
@@ -219,6 +232,8 @@ ENTRYPOINT ["/usr/bin/tini", \
             "-s", "arkime", \
             "/usr/local/bin/docker_entrypoint.sh"]
 
+# Pass "cont3xt" or "parliament" (docker run arguments, or Kubernetes "args") to
+# run that application instead of the default Arkime services below.
 CMD ["/usr/local/bin/supervisord", "-c", "/etc/supervisord.conf", "-n"]
 
 

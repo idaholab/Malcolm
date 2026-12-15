@@ -18,6 +18,7 @@ on:
       - 'shared/bin/opensearch_status.sh'
       - 'shared/bin/self_signed_key_gen.sh'
       - 'shared/bin/service_check_passthrough.sh'
+      - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:
   repository_dispatch:

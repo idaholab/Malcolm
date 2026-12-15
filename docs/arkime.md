@@ -13,6 +13,8 @@
     - [Statistics](#ArkimeStats)
     - [Settings](#ArkimeSettings)
     - [WISE](#ArkimeWISE)
+    - [Cont3xt](#ArkimeCont3xt)
+    - [Parliament](#ArkimeParliament)
 
 
 ## <a name="ArkimeZeek"></a>Zeek log integration
@@ -195,3 +197,32 @@ See Arkime's documentation for additional information on leveraging the [WISE pl
 For more information on configuring WISE within Malcolm, see the [Arkime environment variables](malcolm-config.md#MalcolmConfigEnvVars).
 
 To leverage WISE when using a Hedgehog Linux, the sensor needs to be configured to request data from the WISE service. This can be setup during sensor configuration. See [Configuring Communication Between Hedgehog and Malcolm](malcolm-hedgehog-e2e-iso-install.md#HedgehogCommConfig) for more information.
+
+## <a name="ArkimeCont3xt"></a>Cont3xt
+
+[Cont3xt](https://arkime.com/cont3xt) gathers contextual intelligence about indicators such as IP addresses, domain names, URLs, email addresses, phone numbers and file hashes. It is accessible from the Malcolm landing page or at **https://localhost/cont3xt/** if connecting locally.
+
+Choose which integrations to query, and supply the API keys that some of them require, on Cont3xt's **Settings** page. Link groups, views and overviews are also configured there.
+
+> **Note:** integrations query third-party services, sending them the indicators being looked up. Consider this before enabling integrations on sensitive or isolated networks.
+
+## <a name="ArkimeParliament"></a>Parliament
+
+[Parliament](https://arkime.com/parliament) monitors the health of one or more Arkime clusters. It is accessible at **https://localhost/parliament/** if connecting locally.
+
+Parliament starts out with no clusters. To add the local Malcolm instance, enable edit mode, create a group, and add a cluster to it with:
+
+* **URL:** the address analysts use to reach Arkime (e.g., `https://localhost/arkime`)
+* **Local URL:** `https://arkime:8005/arkime`, the address Parliament polls from inside Malcolm (use `http` if `ARKIME_SSL` is `false`)
+
+Creating and changing groups and clusters requires Parliament administrator rights, held by the Malcolm administrator account (`MALCOLM_USERNAME`) or, with [role-based access control](authsetup.md#AuthKeycloakRBAC), by users with `ROLE_ARKIME_ADMIN`.
+
+## <a name="ArkimeAppsDeployment"></a>Running Cont3xt and Parliament
+
+Cont3xt and Parliament run from the same container image as Arkime, selected by the argument passed to it (`cont3xt` or `parliament`). Malcolm's `docker-compose.yml` defines a service for each in the `malcolm` run profile; they are not part of the `hedgehog` profile. In Kubernetes, pass the argument with `args` rather than `command`, which would bypass the image's entrypoint.
+
+* Both share Arkime's user database, and wait for the Arkime service to initialize it before starting.
+* Anyone permitted to access Arkime can also access Cont3xt and Parliament.
+* Each generates its configuration file (`/opt/arkime/etc/cont3xt.ini` or `parliament.ini`) from the [Arkime environment variables](malcolm-config.md#MalcolmConfigEnvVars); a file mounted at that path is used instead.
+* `ARKIME_PASSWORD_SECRET` must be the same for all of the Arkime containers.
+* Neither is available when Malcolm is in [read-only mode](running.md#ReadOnlyUI).

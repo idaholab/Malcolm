@@ -28,7 +28,18 @@ function zkg_install_pinned() {
     EXTRA_ZKG_PARAMS+=( --user-var )
     EXTRA_ZKG_PARAMS+=( LIBRDKAFKA_ROOT=/usr/include/librdkafka )
   fi
-  env "${ENVS[@]}" zkg install --nodeps --force --skiptests "${EXTRA_ZKG_PARAMS[@]}" --version "$COMMIT" "$REPO_URL"
+  # zkg clones shallowly, so given a URL it can only check out a commit while that commit is still the
+  #   tip of a branch or tag upstream. Fetch the commit ourselves and install from that checkout.
+  #   zkg names the package for the directory, so that has to match the repository.
+  local SRC_PARENT
+  SRC_PARENT="$(mktemp -d)"
+  local NAME="${REPO_URL%/}"
+  NAME="${NAME##*/}"
+  local SRC_DIR="${SRC_PARENT}/${NAME%.git}"
+  git_clone_pinned "$REPO_URL" "$COMMIT" "$SRC_DIR"
+  git -C "$SRC_DIR" checkout -q -B pinned
+  env "${ENVS[@]}" zkg install --nodeps --force --skiptests "${EXTRA_ZKG_PARAMS[@]}" --version "$COMMIT" "$SRC_DIR"
+  rm -rf "$SRC_PARENT"
 }
 
 #

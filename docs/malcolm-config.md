@@ -8,6 +8,7 @@ Although the configuration script automates many of the following configuration 
 
 * **`arkime.env`** and **`arkime-secret.env`** - settings for [Arkime](https://arkime.com/)
     - `ARKIME_DEBUG_LEVEL` - debug flag for Arkime's `config.ini` (see [Arkime settings](https://arkime.com/settings#debug)) (default `0`)
+    - `ARKIME_INCLUDES` - additional configuration file(s) for Arkime to load on top of its `config.ini`, set as its [`includes`](https://arkime.com/settings#includes) value; values in these files take precedence. Specify absolute path(s) inside the container, separated by `;`, and mount the file(s) into the `arkime` and `arkime-live` containers. Arkime will not start if a file is missing, unless its path is prefixed with `-` (default unset)
     - `ARKIME_PCAP_LIBPCAP` - if set to `true`, reverts to older `libpcap` mode for PCAP file processing rather than the faster `scheme` processing (default `false`)
     - `ARKIME_PASSWORD_SECRET` - the password hash secret for the Arkime viewer cluster (see `passwordSecret` in [Arkime INI Settings](https://arkime.com/settings)) used to secure the connection used when Arkime viewer retrieves a PCAP payload for display in its user interface
     - `ARKIME_ROTATE_INDEX` - how often (based on network traffic timestamp) to [create a new index](https://arkime.com/settings#rotateIndex) in OpenSearch

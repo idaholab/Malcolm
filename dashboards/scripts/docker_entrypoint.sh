@@ -9,6 +9,11 @@ OPENSEARCH_PRIMARY=${OPENSEARCH_PRIMARY:-"opensearch-local"}
 OPENSEARCH_CREDS_CONFIG_FILE=${OPENSEARCH_CREDS_CONFIG_FILE:-"/var/local/curlrc/.opensearch.primary.curlrc"}
 DATA_SOURCE_ENABLED=${DASHBOARDS_DATA_SOURCES_ENABLED:-false}
 
+# escape a value for a double-quoted YAML string, then for the replacement text of a sed "s" command
+function escape_for_yml_sed() {
+    printf '%s' "$1" | sed -e 's/[\\"]/\\&/g' -e 's/[\\&/]/\\&/g'
+}
+
 if [[ -f "$ORIG_YML" ]]; then
     cp "$ORIG_YML" "$FINAL_YML"
 
@@ -25,11 +30,11 @@ if [[ -f "$ORIG_YML" ]]; then
 
     # replace things in the YML file for dashboards to use
     [[ -n "$OPENSSL_USER" ]] && \
-        sed -i "s/_MALCOLM_DASHBOARDS_OPENSEARCH_USER_/$OPENSSL_USER/g" "$FINAL_YML" || \
+        sed -i "s/_MALCOLM_DASHBOARDS_OPENSEARCH_USER_/$(escape_for_yml_sed "$OPENSSL_USER")/g" "$FINAL_YML" || \
         sed -i '/_MALCOLM_DASHBOARDS_OPENSEARCH_USER_/d' "$FINAL_YML"
 
     [[ -n "$OPENSSL_PASSWORD" ]] && \
-        sed -i "s/_MALCOLM_DASHBOARDS_OPENSEARCH_PASSWORD_/$OPENSSL_PASSWORD/g" "$FINAL_YML" || \
+        sed -i "s/_MALCOLM_DASHBOARDS_OPENSEARCH_PASSWORD_/$(escape_for_yml_sed "$OPENSSL_PASSWORD")/g" "$FINAL_YML" || \
         sed -i '/_MALCOLM_DASHBOARDS_OPENSEARCH_PASSWORD_/d' "$FINAL_YML"
 
     ( [[ "$OPENSEARCH_SSL_CERTIFICATE_VERIFICATION" == "true" ]] && [[ "$OPENSEARCH_PRIMARY" != "opensearch-local" ]] ) && \

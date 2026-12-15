@@ -1,4 +1,8 @@
-FROM alpine:3.24
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG ALPINE_IMAGE_TAG
+
+FROM alpine:${ALPINE_IMAGE_TAG}
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 LABEL maintainer="malcolm@inl.gov"
@@ -23,7 +27,8 @@ ENV TERM=xterm
 
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/local/share/install-verified-binary.sh,ro \

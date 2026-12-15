@@ -20,6 +20,7 @@ on:
       - 'shared/bin/pcap_utils.py'
       - 'shared/bin/self_signed_key_gen.sh'
       - 'shared/bin/watch_common.py'
+      - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:
   repository_dispatch:

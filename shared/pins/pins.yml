@@ -2,8 +2,9 @@
 #
 # Upstream metadata for the third-party dependencies Malcolm pins, read by scripts/update_pins.py.
 #
-# The pins themselves stay where the build uses them (Dockerfiles, requirements files, workflows,
-# shared/pins/binaries.sha256, zeek/zeek-packages.lock). This file says where each one comes
+# The pins themselves are in versions.env (the applications in the container images) or where the
+# build uses them (Dockerfiles, requirements files, workflows, shared/pins/binaries.sha256,
+# zeek/zeek-packages.lock). This file says where each one comes
 # from and how to check it. Pins that describe themselves (container image references, GitHub
 # Actions, PyPI requirements, npm packages) are found automatically and only need an entry here
 # to override the defaults.

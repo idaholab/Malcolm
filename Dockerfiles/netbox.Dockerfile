@@ -1,4 +1,11 @@
-FROM netboxcommunity/netbox:v4.6.10
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG NETBOX_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM netboxcommunity/netbox:${NETBOX_IMAGE_TAG}
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 LABEL maintainer="malcolm@inl.gov"
@@ -25,27 +32,37 @@ ENV PGROUP="ubuntu"
 ENV PUSER_PRIV_DROP=true
 USER root
 
-ENV NETBOX_INITIALIZERS_VERSION="v4.6.2"
-ENV NETBOX_TOPOLOGY_VERSION="4.5.1"
-ENV NETBOX_HEALTHCHECK_VERSION="0.4.0"
+ARG NETBOX_INITIALIZERS_VERSION
+ENV NETBOX_INITIALIZERS_VERSION=$NETBOX_INITIALIZERS_VERSION
+ARG NETBOX_TOPOLOGY_VERSION
+ENV NETBOX_TOPOLOGY_VERSION=$NETBOX_TOPOLOGY_VERSION
+ARG NETBOX_HEALTHCHECK_VERSION
+ENV NETBOX_HEALTHCHECK_VERSION=$NETBOX_HEALTHCHECK_VERSION
 
-ENV YQ_VERSION="4.54.3"
+ARG YQ_VERSION
+ENV YQ_VERSION=$YQ_VERSION
 ENV YQ_URL="https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 # Keep the device type importer and library fixed and verify each archive before extracting it;
 #   update each commit and SHA-256 together
-ENV NETBOX_DEVICETYPE_LIBRARY_IMPORT_COMMIT="0c065bd718b08a7714aea7b28833caae1e064b25"
-ENV NETBOX_DEVICETYPE_LIBRARY_IMPORT_SHA256="739039581d0e1366e21e4904b7ef839b0f89e712353f996dec3ee5fe9d4952c3"
+ARG NETBOX_DEVICETYPE_LIBRARY_IMPORT_COMMIT
+ENV NETBOX_DEVICETYPE_LIBRARY_IMPORT_COMMIT=$NETBOX_DEVICETYPE_LIBRARY_IMPORT_COMMIT
+ARG NETBOX_DEVICETYPE_LIBRARY_IMPORT_SHA256
+ENV NETBOX_DEVICETYPE_LIBRARY_IMPORT_SHA256=$NETBOX_DEVICETYPE_LIBRARY_IMPORT_SHA256
 ENV NETBOX_DEVICETYPE_LIBRARY_IMPORT_URL="https://codeload.github.com/mmguero-dev/Device-Type-Library-Import/tar.gz/${NETBOX_DEVICETYPE_LIBRARY_IMPORT_COMMIT}"
-ENV NETBOX_DEVICETYPE_LIBRARY_COMMIT="9172c65e220ede300dbbbf1fedaf168e9f73b9fe"
-ENV NETBOX_DEVICETYPE_LIBRARY_SHA256="bda86147b9170d2bf1a502633f05fb990df896322063074f1a1b14057183107e"
+ARG NETBOX_DEVICETYPE_LIBRARY_COMMIT
+ENV NETBOX_DEVICETYPE_LIBRARY_COMMIT=$NETBOX_DEVICETYPE_LIBRARY_COMMIT
+ARG NETBOX_DEVICETYPE_LIBRARY_SHA256
+ENV NETBOX_DEVICETYPE_LIBRARY_SHA256=$NETBOX_DEVICETYPE_LIBRARY_SHA256
 ENV NETBOX_DEVICETYPE_LIBRARY_URL="https://codeload.github.com/netbox-community/devicetype-library/tar.gz/${NETBOX_DEVICETYPE_LIBRARY_COMMIT}"
 
 # pip for NetBox's venv, installed from its PyPI wheel (verified against binaries.sha256)
-ENV NETBOX_PIP_VERSION="26.3"
+ARG NETBOX_PIP_VERSION
+ENV NETBOX_PIP_VERSION=$NETBOX_PIP_VERSION
 ENV NETBOX_PIP_URL="https://files.pythonhosted.org/packages/py3/p/pip/pip-${NETBOX_PIP_VERSION}-py3-none-any.whl"
 
 ARG NETBOX_DEVICETYPE_LIBRARY_IMPORT_PATH="/opt/netbox-devicetype-library-import"
@@ -145,7 +162,7 @@ RUN for PY in python3 "${NETBOX_PATH}/venv/bin/python"; do \
       [ -n "$CERTIFI_PEM" ] && ln -sf /etc/ssl/certs/ca-certificates.crt "$CERTIFI_PEM"; \
     done
 
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/service_check_passthrough.sh /usr/local/bin/
 ADD --chmod=755 container-health-scripts/netbox.sh /usr/local/bin/container_health.sh

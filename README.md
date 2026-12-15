@@ -5,7 +5,7 @@
 Malcolm is a powerful network traffic analysis tool suite designed with the following goals in mind:
 
 * **Easy to use** – Malcolm accepts network traffic data in the form of full packet capture (PCAP) files, Zeek logs, and Suricata alerts. These artifacts can be uploaded via a simple browser-based interface or passively captured live and forwarded to Malcolm using lightweight forwarders. In either case, the data is automatically normalized, enriched, and correlated for analysis.
-* **Powerful traffic analysis** – Visibility into network communications is provided through two intuitive interfaces: OpenSearch Dashboards, a flexible data visualization plugin with dozens of prebuilt dashboards providing an at-a-glance overview of network protocols; and Arkime, a powerful tool for finding and identifying the network sessions comprising suspected security incidents.
+* **Powerful traffic analysis** – Visibility into network communications is provided through two intuitive interfaces: OpenSearch Dashboards, a flexible data visualization plugin with dozens of prebuilt dashboards providing an at-a-glance overview of network protocols; and Arkime, a powerful tool for finding and identifying the network sessions comprising suspected security incidents. Arkime's [Cont3xt](docs/arkime.md#ArkimeCont3xt) adds intelligence lookups for indicators such as IP addresses, domains and file hashes, and [Parliament](docs/arkime.md#ArkimeParliament) monitors the health of Arkime clusters.
 * **Streamlined deployment** – Malcolm operates as a cluster of software containers – isolated sandboxes that each serve a dedicated function of the system. This container-based deployment model, combined with a few simple scripts for setup and run-time management, makes Malcolm suitable to be deployed quickly across a variety of platforms and use cases; whether it be for long-term deployment on a Linux server in a security operations center (SOC) or for incident response on a MacBook for an individual engagement.
 * **Secure communications** – All communications with Malcolm, both from the user interface and from remote log forwarders, are secured with industry standard encryption protocols.
 * **Permissive license** – Malcolm is comprised of several widely used open-source tools, making it an attractive alternative to security solutions requiring paid licenses.
@@ -14,6 +14,19 @@ Malcolm is a powerful network traffic analysis tool suite designed with the foll
 Although all the open-source tools that make up Malcolm are already available and in general use, Malcolm provides a framework of interconnectivity that makes it greater than the sum of its parts.
 
 In short, Malcolm provides an easily deployable traffic analysis tool suite for network security monitoring.
+
+## <a name="WhatsNew"></a>What's new
+
+* **Cont3xt and Parliament** – The Arkime container image can also run [Cont3xt](docs/arkime.md#ArkimeCont3xt) or [Parliament](docs/arkime.md#ArkimeParliament), selected by the argument passed to it in Docker or Kubernetes (see [Running Cont3xt and Parliament](docs/arkime.md#ArkimeAppsDeployment)). Malcolm's `docker-compose.yml` includes both, at `/cont3xt/` and `/parliament/`.
+* **Arkime configuration includes** – Set `ARKIME_INCLUDES` in `arkime.env` to have Arkime load additional settings on top of the `config.ini` Malcolm generates (see [Environment variable files](docs/malcolm-config.md#MalcolmConfigEnvVars)).
+* **Application versions in one place** – The versions of the applications and tools built into the container images are now set in [`versions.env`](versions.env) (see [Changing application versions](docs/development.md#BuildVersions)).
+* **Build errors are reported** – `./scripts/build.sh` now stops with an error when an image build fails or Docker Buildx is missing. The Arkime image build also fails if its IANA or Wireshark data files can't be downloaded (see [Building from source](docs/development.md#Build)).
+* **Local WISE settings stay out of images** – `arkime/etc/wise.ini`, which can hold API keys, is no longer copied into the Arkime image. Rebuild any image built from a configured checkout before sharing it.
+* **Passwords for remote data stores** – Passwords containing special characters such as `/`, `&` or `\` now work for Dashboards and Logstash. **Don't use double quotes (`"`)** in these passwords, as Malcolm doesn't handle them reliably (see [Authentication and authorization for remote data store clusters](docs/opensearch-instances.md#OpenSearchAuth)).
+* **Remote clusters with dedicated nodes** – Index shard settings now count only data nodes, so dedicated cluster manager and coordinating nodes no longer leave new indices with unassigned shards (see [OpenSearch and Elasticsearch instances](docs/opensearch-instances.md#OpenSearchInstance)).
+* **OpenSearch security setup on Kubernetes** – The setup script now connects to OpenSearch over `localhost`, so it no longer depends on the pod already being ready.
+* **Building without credentials** – `./scripts/build.sh` no longer needs a GitHub token or a MaxMind license key. Without MaxMind credentials, the images are built without the GeoIP databases (see [Building from source](docs/development.md#Build)).
+* **Image build fixes** – The PostgreSQL and Zeek images build again after changes upstream. The pinned Zeek plugin versions are unchanged.
 
 ## Documentation
 
