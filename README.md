@@ -23,6 +23,10 @@ In short, Malcolm provides an easily deployable traffic analysis tool suite for 
 * **Build errors are reported** – `./scripts/build.sh` now stops with an error when an image build fails or Docker Buildx is missing. The Arkime image build also fails if its IANA or Wireshark data files can't be downloaded (see [Building from source](docs/development.md#Build)).
 * **Local WISE settings stay out of images** – `arkime/etc/wise.ini`, which can hold API keys, is no longer copied into the Arkime image. Rebuild any image built from a configured checkout before sharing it.
 * **Passwords for remote data stores** – Passwords containing special characters such as `/`, `&` or `\` now work for Dashboards and Logstash. **Don't use double quotes (`"`)** in these passwords, as Malcolm doesn't handle them reliably (see [Authentication and authorization for remote data store clusters](docs/opensearch-instances.md#OpenSearchAuth)).
+* **Remote clusters with dedicated nodes** – Index shard settings now count only data nodes, so dedicated cluster manager and coordinating nodes no longer leave new indices with unassigned shards (see [OpenSearch and Elasticsearch instances](docs/opensearch-instances.md#OpenSearchInstance)).
+* **OpenSearch security setup on Kubernetes** – The setup script now connects to OpenSearch over `localhost`, so it no longer depends on the pod already being ready.
+* **Building without credentials** – `./scripts/build.sh` no longer needs a GitHub token or a MaxMind license key. Without MaxMind credentials, the images are built without the GeoIP databases (see [Building from source](docs/development.md#Build)).
+* **Image build fixes** – The PostgreSQL and Zeek images build again after changes upstream. The pinned Zeek plugin versions are unchanged.
 
 ## Documentation
 
