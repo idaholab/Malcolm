@@ -1,4 +1,11 @@
-FROM debian:13-slim
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG DEBIAN_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM debian:${DEBIAN_IMAGE_TAG}
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 LABEL maintainer="malcolm@inl.gov"
@@ -29,13 +36,14 @@ ENV FREQ_API_PORT=$FREQ_API_PORT
 ENV FREQ_LOOKUP=$FREQ_LOOKUP
 
 # Pin and verify external source archives before extracting them into the image.
-ARG FREQ_SOURCE_COMMIT=e13f41f43e5fa027b58c6d9da09bd6f5506c488c
+ARG FREQ_SOURCE_COMMIT
 # GitHub may regenerate codeload archives for an unchanged commit.
 # If these archive bytes change, independently verify the pinned source and update this digest.
-ARG FREQ_SOURCE_SHA256=8edc783cc342441b7c1239cec7bb0ce25f34ce5c4c2d686e652aa5f77e6af809
+ARG FREQ_SOURCE_SHA256
 ENV FREQ_URL="https://codeload.github.com/markbaggett/freq/tar.gz/${FREQ_SOURCE_COMMIT}"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 ADD --chmod=644 freq-server/requirements.txt /usr/local/src/
@@ -74,7 +82,7 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
       apt-get clean && \
       rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/service_check_passthrough.sh /usr/local/bin/
 ADD --chmod=755 container-health-scripts/freq.sh /usr/local/bin/container_health.sh

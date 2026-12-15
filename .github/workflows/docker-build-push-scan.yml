@@ -74,6 +74,16 @@ jobs:
         run: echo "mversion=$(grep -P "^\s+image:.*/malcolm/" docker-compose-dev.yml | awk '{print $2}' | cut -d':' -f2 | uniq -c | sort -nr | awk '{print $2}' | head -n 1)" >> $GITHUB_OUTPUT
         id: extract_malcolm_version
       -
+        name: Read application versions
+        shell: bash
+        run: |
+          {
+            echo 'buildargs<<END_OF_VERSIONS'
+            grep -E '^[A-Z0-9_]+=' versions.env
+            echo 'END_OF_VERSIONS'
+          } >> "$GITHUB_OUTPUT"
+        id: versions
+      -
         name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
@@ -97,6 +107,7 @@ jobs:
             MALCOLM_VERSION=${{ steps.extract_malcolm_version.outputs.mversion }}
             BUILD_DATE=${{ steps.generate_build_timestamp.outputs.btimestamp }}
             VCS_REVISION=${{ steps.extract_commit_sha.outputs.sha }}
+            ${{ steps.versions.outputs.buildargs }}
             ${{ inputs.extra_build_args || '' }}
           secrets: |
             GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}

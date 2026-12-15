@@ -11,6 +11,7 @@ on:
       - 'container-health-scripts/valkey.sh'
       - 'shared/bin/docker-uid-gid-setup.sh'
       - 'shared/bin/service_check_passthrough.sh'
+      - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:
   repository_dispatch:

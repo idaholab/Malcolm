@@ -17,6 +17,7 @@ on:
       - 'shared/bin/keystore-bootstrap.sh'
       - 'shared/bin/opensearch_status.sh'
       - 'shared/bin/service_check_passthrough.sh'
+      - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:
   repository_dispatch:

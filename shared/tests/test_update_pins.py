@@ -313,6 +313,27 @@ def test_docker_images(tree):
     assert 'gostatic:latest@' + StubNet().registry_digest('ghcr.io', 'mmguero-dev/gostatic', 'latest') in text
 
 
+def test_docker_images_tag_in_variable(tree):
+    (tree / 'versions.env').write_text(f'ZEEK_IMAGE_TAG=9.0.1\nGOSTATIC_IMAGE_TAG=latest@{OLD_DIGEST}\n')
+    dockerfile = (
+        'ARG ZEEK_IMAGE_TAG\n'
+        'ARG GOSTATIC_IMAGE_TAG\n'
+        'FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic\n'
+        'FROM zeek/zeek:${ZEEK_IMAGE_TAG}\n'
+        'COPY --from=gostatic /goStatic /usr/bin/goStatic\n'
+    )
+    (tree / 'Dockerfiles/zeek.Dockerfile').write_text(dockerfile)
+    checker, items = run(DockerImages, tree)
+    zeek, gostatic = items['zeek/zeek'], items['ghcr.io/mmguero-dev/gostatic']
+    assert zeek.current == '9.0.1' and gostatic.data['mode'] == 'digest'
+    edit_and_apply(checker, zeek, zeek.candidates[0])
+    checker, items = run(DockerImages, tree)  # offsets moved with the first edit
+    edit_and_apply(checker, items['ghcr.io/mmguero-dev/gostatic'], items['ghcr.io/mmguero-dev/gostatic'].candidates[0])
+    digest = StubNet().registry_digest('ghcr.io', 'mmguero-dev/gostatic', 'latest')
+    assert (tree / 'versions.env').read_text() == f'ZEEK_IMAGE_TAG=9.1.0\nGOSTATIC_IMAGE_TAG=latest@{digest}\n'
+    assert (tree / 'Dockerfiles/zeek.Dockerfile').read_text() == dockerfile
+
+
 def test_github_actions(tree):
     checker, items = run(GithubActions, tree)
     item = items['actions/checkout']

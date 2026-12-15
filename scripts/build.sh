@@ -130,6 +130,17 @@ BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 MALCOLM_VERSION="$($GREP -P "^\s+image:.*/malcolm/" "$CONFIG_FILE" | awk '{print $2}' | cut -d':' -f2 | uniq -c | sort -nr | awk '{print $2}' | head -n 1)"
 VCS_REVISION="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
+# the versions of the applications in the images, passed to the build as build arguments
+VERSIONS_FILE=versions.env
+[[ -r "$VERSIONS_FILE" ]] || fail "Unable to read \"$VERSIONS_FILE\" in the Malcolm directory"
+VERSION_BUILD_ARGS=()
+while IFS= read -r LINE || [[ -n "$LINE" ]]; do
+  LINE="${LINE%$'\r'}"
+  [[ "$LINE" =~ ^[[:space:]]*(#|$) ]] && continue
+  [[ "$LINE" =~ ^[A-Z0-9_]+=[^[:space:]\"\']+$ ]] || fail "Invalid line in \"$VERSIONS_FILE\": $LINE"
+  VERSION_BUILD_ARGS+=(--build-arg "$LINE")
+done < "$VERSIONS_FILE"
+
 mkdir -p ./config && pushd ./config >/dev/null 2>&1 || fail "Unable to access the \"config\" directory"
 for EXAMPLE_FILE in *.example; do
   [[ -f "$EXAMPLE_FILE" ]] || continue
@@ -175,6 +186,7 @@ BUILD_FLAGS=()
   --build-arg BUILD_DATE="$BUILD_DATE" \
   --build-arg MALCOLM_VERSION="$MALCOLM_VERSION" \
   --build-arg VCS_REVISION="$VCS_REVISION" \
+  "${VERSION_BUILD_ARGS[@]}" \
   "$@"
 BUILD_STATUS=$?
 # without this, a failed build of specific services would exit successfully, and a failed

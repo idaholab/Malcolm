@@ -1,4 +1,11 @@
-FROM debian:13-slim AS npmget
+# check=skip=InvalidDefaultArgInFrom
+# image versions are set in versions.env
+ARG DEBIAN_IMAGE_TAG
+ARG GOSTATIC_IMAGE_TAG
+
+FROM ghcr.io/mmguero-dev/gostatic:${GOSTATIC_IMAGE_TAG} AS gostatic
+
+FROM debian:${DEBIAN_IMAGE_TAG} AS npmget
 
 # Copyright (c) 2026 Battelle Energy Alliance, LLC.  All rights reserved.
 
@@ -14,7 +21,7 @@ RUN apt-get -q update && \
       filepond-plugin-file-rename@1.1.8 \
       @jcubic/tagger@0.6.2
 
-FROM debian:13-slim AS runtime
+FROM debian:${DEBIAN_IMAGE_TAG} AS runtime
 
 LABEL maintainer="malcolm@inl.gov"
 LABEL org.opencontainers.image.authors='malcolm@inl.gov'
@@ -46,22 +53,24 @@ USER root
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TERM=xterm
 
-ARG PHP_VERSION=8.4
+ARG PHP_VERSION
 ENV PHP_VERSION=$PHP_VERSION
 
-ARG FILEPOND_SERVER_BRANCH=75fea06f898ea5f474227be2daba924d06ba6aee
+ARG FILEPOND_SERVER_BRANCH
 ENV FILEPOND_SERVER_BRANCH=$FILEPOND_SERVER_BRANCH
 # SHA-256 of the filepond-server-php archive for FILEPOND_SERVER_BRANCH; update both together
-ARG FILEPOND_SERVER_SHA256=2b3baf6eb0fb7304ec5b0be012719fa2e6b72d517ac95c12e74322a3ba74a001
+ARG FILEPOND_SERVER_SHA256
 
 ARG STALE_UPLOAD_DELETE_MIN=360
 ENV STALE_UPLOAD_DELETE_MIN=$STALE_UPLOAD_DELETE_MIN
 
-ENV SUPERCRONIC_VERSION="0.2.52"
+ARG SUPERCRONIC_VERSION
+ENV SUPERCRONIC_VERSION=$SUPERCRONIC_VERSION
 ENV SUPERCRONIC_URL="https://github.com/aptible/supercronic/releases/download/v$SUPERCRONIC_VERSION/supercronic-linux-"
 ENV SUPERCRONIC_CRONTAB="/etc/crontab"
 
-ENV JQ_VERSION="1.8.2"
+ARG JQ_VERSION
+ENV JQ_VERSION=$JQ_VERSION
 ENV JQ_URL="https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-"
 
 COPY --from=npmget /usr/local/lib/node_modules/filepond /var/www/upload/filepond
@@ -138,7 +147,7 @@ RUN --mount=type=bind,source=shared/bin/install-verified-binary.sh,target=/usr/l
       apt-get clean && \
       rm -rf /var/lib/apt/lists/* /var/cache/* /tmp/* /var/tmp/*
 
-COPY --from=ghcr.io/mmguero-dev/gostatic:latest@sha256:cba944f026b430ba5db45f563b32b0ad849703ae5996d3a30ce5deffd1ef9112 --chmod=755 /goStatic /usr/bin/goStatic
+COPY --from=gostatic --chmod=755 /goStatic /usr/bin/goStatic
 ADD --chmod=755 shared/bin/docker-uid-gid-setup.sh /usr/local/bin/
 ADD --chmod=755 shared/bin/service_check_passthrough.sh /usr/local/bin/
 ADD --chmod=755 file-upload/docker-entrypoint.sh /docker-entrypoint.sh
