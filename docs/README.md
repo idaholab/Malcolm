@@ -56,6 +56,7 @@ Malcolm can also easily be deployed locally on an ordinary consumer workstation 
 * [Running Malcolm](running.md#Running)
     - [OpenSearch and Elasticsearch instances](opensearch-instances.md#OpenSearchInstance)
         + [Authentication and authorization for remote data store clusters](opensearch-instances.md#OpenSearchAuth)
+            * [Permissions for Arkime 7](opensearch-instances.md#OpenSearchArkimePermissions)
     - [Starting Malcolm](running.md#Starting)
     - [Stopping and restarting Malcolm](running.md#StopAndRestart)
     - [Clearing Malcolm's data](running.md#Wipe)

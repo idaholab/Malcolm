@@ -2,6 +2,7 @@
 
 * [OpenSearch and Elasticsearch instances](#OpenSearchInstance)
     - [Authentication and authorization for remote data store clusters](#OpenSearchAuth)
+        + [Permissions for Arkime 7](#OpenSearchArkimePermissions)
 
 Malcolm's default standalone configuration is to use a local [OpenSearch](https://opensearch.org/) instance in a container to index and search network traffic metadata. OpenSearch can also run as a [cluster](https://opensearch.org/docs/latest/opensearch/cluster/) with instances distributed across multiple nodes with dedicated [roles](https://opensearch.org/docs/latest/opensearch/cluster/#nodes) such as cluster manager, data node, ingest node, etc.
 
@@ -109,3 +110,7 @@ $ ls -la .opensearch.*.curlrc
 One caveat with Malcolm using a remote OpenSearch as its primary document store is that the accounts used to access Malcolm's [web interfaces](quickstart.md#UserInterfaceURLs), particularly [OpenSearch Dashboards](dashboards.md#Dashboards), are passed directly through to OpenSearch itself. For this reason, both Malcolm and the remote primary OpenSearch instance must have the same account information. The easiest way to accomplish this is to use an Active Directory/LDAP server that both [Malcolm](authsetup.md#AuthLDAP) and [OpenSearch](https://opensearch.org/docs/latest/security-plugin/configuration/ldap/) use as a common authentication backend.
 
 See the OpenSearch documentation on [access control](https://opensearch.org/docs/latest/security-plugin/access-control/index/) or the Elasticsearch documentation on [user authorization](https://www.elastic.co/guide/en/elasticsearch/reference/current/authorization.html) for more information.
+
+### <a name="OpenSearchArkimePermissions"></a>Permissions for Arkime 7
+
+Arkime 7 uses a new index, `arkime_sids_v50`, in every Arkime application that has a users database (the viewer, Cont3xt and Parliament). If the account Malcolm uses to connect to a remote cluster is limited to specific indices, rather than being an administrator, Arkime's [release notes](https://github.com/arkime/arkime/releases/tag/v7.0.0-rc2) say that account needs the `create_index`, `manage`, `read` and `write` privileges on `arkime_sids_v50`, in addition to its access to Malcolm's other `arkime_*` indices. Add them before upgrading: Malcolm creates the index with that account when it initializes or upgrades the Arkime database.
