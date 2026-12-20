@@ -12,6 +12,8 @@ on:
       - 'container-health-scripts/freq.sh'
       - 'shared/bin/docker-uid-gid-setup.sh'
       - 'shared/bin/service_check_passthrough.sh'
+      - 'shared/bin/install-verified-binary.sh'
+      - 'shared/pins/binaries.sha256'
       - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:

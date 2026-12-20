@@ -11,6 +11,8 @@ on:
       - 'Dockerfiles/nginx.Dockerfile'
       - 'container-health-scripts/nginx.sh'
       - 'shared/bin/docker-uid-gid-setup.sh'
+      - 'shared/bin/install-verified-binary.sh'
+      - 'shared/pins/binaries.sha256'
       - 'versions.env'
       - '.trigger_workflow_build'
       - '_config.yml'

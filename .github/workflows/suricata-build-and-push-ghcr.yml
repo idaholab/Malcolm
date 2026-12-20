@@ -17,6 +17,8 @@ on:
       - 'shared/bin/pcap_processor.py'
       - 'shared/bin/pcap_utils.py'
       - 'shared/bin/service_check_passthrough.sh'
+      - 'shared/bin/install-verified-binary.sh'
+      - 'shared/pins/binaries.sha256'
       - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:

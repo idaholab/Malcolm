@@ -18,6 +18,8 @@ on:
       - 'shared/bin/pcap_watcher.py'
       - 'shared/bin/service_check_passthrough.sh'
       - 'shared/bin/watch_common.py'
+      - 'shared/bin/install-verified-binary.sh'
+      - 'shared/pins/binaries.sha256'
       - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:

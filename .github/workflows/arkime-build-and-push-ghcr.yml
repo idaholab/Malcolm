@@ -20,6 +20,8 @@ on:
       - 'shared/bin/pcap_utils.py'
       - 'shared/bin/self_signed_key_gen.sh'
       - 'shared/bin/watch_common.py'
+      - 'shared/bin/install-verified-binary.sh'
+      - 'shared/pins/binaries.sha256'
       - 'versions.env'
       - '.trigger_workflow_build'
   workflow_dispatch:
